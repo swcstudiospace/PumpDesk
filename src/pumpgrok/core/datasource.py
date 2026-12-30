@@ -1,4 +1,11 @@
-"""Data source contracts: freshness, health, and the fetch protocol (interfaces.md 2.6)."""
+"""Data source contracts: freshness, health, and the fetch protocol (interfaces.md 2.6).
+
+PROTOCOL FROZEN 2026-12-30 (pumpgrok WEB3 upgrade, Wave 2 unit U2.1): the
+shapes in this module (Freshness, Health, HealthStatus, DataSource) are the
+frozen contract. The adapter framework in pumpgrok.datafeed.framework
+implements them; Wave 3 strategy infrastructure codes against them as-is.
+Any change here needs a new freeze note and a consumer sweep.
+"""
 
 from __future__ import annotations
 

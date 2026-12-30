@@ -201,3 +201,12 @@ v2 audit tech_debt carried forward at v2 close (.planning/milestones/v2-MILESTON
 ## Operator Next Steps
 
 - Start the next milestone with /gsd-new-milestone
+
+## Pumpgrok WEB3 upgrade — Wave 2 (2026-12-30)
+
+- U2.0 base-fix LANDED: PR #302 (gate runner pin, bot-02-risk) and PR #303 (spike T201 noqa, bot-00-chief) merged; main CI green end to end at ae3e49b4 (check, gates, gate-self-test all SUCCESS on PR #303; gate-self-test SUCCESS on the #302 push run).
+- U2.1 framework + DataSource protocol freeze: PR #304 open (bot-02-risk/w2-u21-framework). Code complete and locally proven: 10 framework tests, mypy strict clean, neighbouring trees (datafeed/core/degradation/safety) 1566 passed. Awaiting CI.
+- U2.2–U2.6 adapters: PR #305 open, stacked on #304 (bot-02-risk/w2-u22-u26-adapters). 20 adapter tests including fault injection. Live keyless smoke 2026-12-30: solana_rpc live OK (slot 487656947), jupiter live quote OK, pumpportal_ws live frames OK, xai_grok disabled with the missing key named (keyless posture), pumpfun_rest live leg blocked source-side (frontend-api.pump.fun 530; v2 403, v3 404) and fixture-proven.
+- BLOCK (external): GitHub Actions stopped executing jobs org-wide at ~04:35Z on 2026-12-30 — every job fails in ~7s with 0 steps and no runner assigned (reproduced on swcstudiospace/Cosmo run 52681576675). PRs #304/#305 merge when Actions executes again and their checks are green.
+- Boundaries held: paper-first; no file under src/pumpgrok/execution/live or services/desk-signer touched; keyless only; fixtures local-only.
+- Next: Wave 3 (data integrity — receipt/integrity chain) once Wave 2 lands.

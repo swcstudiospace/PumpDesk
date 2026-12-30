@@ -1,0 +1,24 @@
+{
+  "task_id": "pumpdesk2-p2-ownership",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/2.0-p2-ownership",
+  "task": "PumpDesk 2.0 phase 2, step 1: give rust/** and elixir/** an owner so the layout pull request can pass G-1",
+  "commands": [
+    {"cmd": "python3 -P ci/gates/check_ownership.py --validate-manifest", "exit_code": 0, "output_tail": "G-1 manifest OK — 10 bots, 196 rules; 2174 tracked path(s), each with one declared owner"},
+    {"cmd": "uv run pytest -p no:cacheprovider --no-cov ci/tests tests/safety -o addopts=", "exit_code": 0, "output_tail": "857 passed"},
+    {"cmd": "./scripts/check.sh", "exit_code": 0, "output_tail": "PumpDesk repository structure looks healthy."}
+  ],
+  "claims": [
+    {"claim": "The ownership manifest stays valid with the two new rules", "evidence_command_index": 0},
+    {"claim": "The gate and safety tests pass", "evidence_command_index": 1},
+    {"claim": "The instruction tree check passes", "evidence_command_index": 2}
+  ],
+  "files_changed": ["ownership.yaml", ".receipts/bot-02-risk/v4-pumpdesk2-p2-ownership.json"],
+  "contract_changes": [],
+  "rollback_plan": "Revert the merge commit with git revert; the two rules go and nothing else changes.",
+  "unverified": [
+    "The full pytest suite, mypy and pip-audit were not run: no source changed.",
+    "Commands were run with the project's existing environment and PYTHONPATH=src rather than through uv run.",
+    "No reviewer had looked at this when it was written, so approved_by is absent and G-2 fails until a human approves it."
+  ]
+}

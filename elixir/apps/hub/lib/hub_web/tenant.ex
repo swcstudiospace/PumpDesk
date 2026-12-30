@@ -8,7 +8,7 @@ defmodule HubWeb.Tenant do
 
   import Plug.Conn
 
-  @name ~r/\A[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?\z/
+  @name ~r/\A[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?\z/
   @reserved ~w(admin api app www)
 
   @impl true

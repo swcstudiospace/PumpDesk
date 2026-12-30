@@ -38,5 +38,14 @@ defmodule HubWeb.TenantTest do
   test "an account name is one plain label" do
     assert HubWeb.Tenant.from_host("Alice.desk.localhost", "desk.localhost") == {:ok, "alice"}
     assert HubWeb.Tenant.from_host("-a.desk.localhost", "desk.localhost") == :error
+    assert HubWeb.Tenant.from_host("a-.desk.localhost", "desk.localhost") == :error
+
+    for name <- ["a", "ab", "abc", String.duplicate("a", 32)] do
+      host = name <> ".desk.localhost"
+      assert HubWeb.Tenant.from_host(host, "desk.localhost") == {:ok, name}
+    end
+
+    too_long = String.duplicate("a", 33) <> ".desk.localhost"
+    assert HubWeb.Tenant.from_host(too_long, "desk.localhost") == :error
   end
 end

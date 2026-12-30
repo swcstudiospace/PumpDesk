@@ -133,7 +133,9 @@ def gates() -> dict:
 # unchanged: fork code never runs on either runner.
 GITHUB_HOSTED = "ubuntu-latest"
 SELF_HOSTED = ["self-hosted", "muse-vm"]
-ALLOWED_RUNNERS = (GITHUB_HOSTED, SELF_HOSTED)
+# Exact expression only: the repository variable picks the runner, GitHub-hosted if unset.
+CONFIGURABLE = "${{ vars.CI_RUNNER || 'ubuntu-latest' }}"
+ALLOWED_RUNNERS = (GITHUB_HOSTED, SELF_HOSTED, CONFIGURABLE)
 SAME_REPO_GUARD = "github.event.pull_request.head.repo.full_name == github.repository"
 
 

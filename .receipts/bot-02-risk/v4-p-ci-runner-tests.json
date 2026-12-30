@@ -1,0 +1,19 @@
+{
+  "task_id": "v4-p-ci-runner-tests",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/ci-runner-tests",
+  "commands": [
+    {"cmd": "uv run --frozen pytest -p no:cacheprovider", "exit_code": 0, "output_tail": "4887 passed, 2 skipped, 3 deselected"},
+    {"cmd": "uv run --frozen ruff check ci", "exit_code": 0, "output_tail": "All checks passed!"},
+    {"cmd": "uv run --frozen ruff format --check ci", "exit_code": 0, "output_tail": "31 files already formatted"},
+    {"cmd": "./scripts/check.sh", "exit_code": 0, "output_tail": "PumpDesk repository structure looks healthy."}
+  ],
+  "claims": [
+    {"claim": "The runner-pin tests admit the exact CI_RUNNER expression introduced by #288; the full test suite passes.", "evidence_command_index": 0}
+  ],
+  "unverified": [
+    "The value of the CI_RUNNER repository variable and who can edit it",
+    "GitHub Actions CI for this change",
+    "make typecheck and make audit were not run"
+  ]
+}

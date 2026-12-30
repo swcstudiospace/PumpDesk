@@ -10,20 +10,20 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
 import httpx
 import pytest
 
-from pumpgrok.core.datasource import HealthStatus
+from pumpgrok.core.datasource import DataSource, HealthStatus
 from pumpgrok.core.errors import DataStale
 from pumpgrok.datafeed.source_grok import GROK_KEY_ENV, XaiGrokSource
 from pumpgrok.datafeed.source_jupiter import JupiterSource
 from pumpgrok.datafeed.source_portal import PumpPortalSource
 from pumpgrok.datafeed.source_pumpfun import PumpfunRestSource
-from pumpgrok.datafeed.source_rpc import SolanaRpcSource
+from pumpgrok.datafeed.source_rpc import RPC_KEY_ENV, SolanaRpcSource
 from pumpgrok.tools.onchain.rpc import RpcClient
 
 MINT = "So11111111111111111111111111111111111111112"
@@ -108,8 +108,6 @@ async def test_rpc_garbage_body_is_data_stale() -> None:
 
 
 async def test_rpc_keyless_sends_no_key_header_and_named_key_does() -> None:
-    from pumpgrok.datafeed.source_rpc import RPC_KEY_ENV
-
     clock = TickClock()
     keyless = SolanaRpcSource.keyless(clock, endpoints=["https://rpc.invalid"], environ={})
     assert keyless._rpc._headers() == {}
@@ -335,9 +333,7 @@ async def test_grok_present_key_parses_signal() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["authorization"].startswith("Bearer ")
         content = json.dumps({"sentiment": 0.5, "confidence": 0.8, "summary": "bullish"})
-        return httpx.Response(
-            200, json={"choices": [{"message": {"content": content}}]}
-        )
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 
     clock = TickClock()
     src = XaiGrokSource(clock, client=_client(handler), environ={GROK_KEY_ENV: "test-only"})
@@ -371,8 +367,6 @@ async def test_grok_out_of_range_signal_is_data_stale() -> None:
 
 def test_adapters_satisfy_the_frozen_protocol_shape() -> None:
     """Structural check: every adapter carries the protocol's members."""
-    from pumpgrok.core.datasource import DataSource
-
     clock = TickClock()
     sources: list[Any] = [
         _rpc_source(lambda r: httpx.Response(200, json={}), clock),

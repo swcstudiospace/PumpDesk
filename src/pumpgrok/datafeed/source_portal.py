@@ -21,6 +21,7 @@ cache) with the cause in the message, so consumers halt on a named reason.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
@@ -101,10 +102,8 @@ class PumpPortalSource(BaseDataSource):
     async def aclose(self) -> None:
         if self._task is not None:
             self._task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await self._task
-            except asyncio.CancelledError:
-                pass
             self._task = None
 
     async def pump_once(self) -> bool:

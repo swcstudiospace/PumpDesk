@@ -4,7 +4,7 @@
   "branch": "bot-02-risk/2.0-p2-layout",
   "task": "PumpDesk 2.0 phase 2: lay out the Rust workspace and the Elixir umbrella, build and test them from make, pin toolchains, run them and their audits in CI",
   "commands": [
-    {"cmd": "make rust-check", "exit_code": 0, "output_tail": "core: 2 passed; services http: 4 passed; signer: 1 passed"},
+    {"cmd": "make rust-check", "exit_code": 0, "output_tail": "core: 2 passed; services http: 4 passed; signer: 1 passed (rerun after turning off unused Actix Web features)"},
     {"cmd": "make elixir-check", "exit_code": 0, "output_tail": "desk: 3 tests, 0 failures; hub: 5 tests, 0 failures"},
     {"cmd": "cd elixir && mix hex.audit && mix deps.audit", "exit_code": 0, "output_tail": "No retired or security advisory packages found; No vulnerabilities found."},
     {"cmd": "python -m pytest ci/tests tests/quality tests/docs tests/safety tests/replay/test_replay_hash_pin.py tests/replay/test_trading_smoke_pin.py", "exit_code": 0, "output_tail": "924 passed"},
@@ -22,7 +22,7 @@
   "contract_changes": ["contracts/changes/pumpdesk2-core-api.yaml"],
   "rollback_plan": "Revert the merge commit with git revert; the two new trees, the make targets and the two CI jobs go together.",
   "unverified": [
-    "cargo audit was not run by hand: cargo-audit is not installed on the build host. The CI rust job installs and runs it.",
+    "cargo audit was not run by hand: cargo-audit is not installed on the build host. The CI rust job installs and runs it; its first run found advisories in cookie 0.16 and h2 0.3, which the next commit removed from Cargo.lock.",
     "The new rust and elixir CI jobs had not run when this was written.",
     "make check was not run end to end; the full pytest suite, mypy and pip-audit were not run because no Python source changed.",
     "The Phoenix hub and the Actix service were exercised by tests only, not started and visited.",

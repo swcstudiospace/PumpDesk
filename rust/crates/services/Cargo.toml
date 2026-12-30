@@ -8,7 +8,9 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-actix-web = "4.25"
+# Default features off: the loopback interface needs no cookies or HTTP/2, and
+# those pull in crates with open advisories (cookie 0.16, h2 0.3).
+actix-web = { version = "4.25", default-features = false, features = ["macros", "unicode"] }
 env_logger = "0.11"
 serde = { version = "1.0", features = ["derive"] }
 subtle = "2.6"

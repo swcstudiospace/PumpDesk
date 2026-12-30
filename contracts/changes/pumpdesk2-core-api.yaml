@@ -1,0 +1,13 @@
+change_id: pumpdesk2-core-api
+proposed_by: bot-02-risk
+surface: rust/crates/services/openapi.yaml
+surfaces: []
+breaking: false
+version: "0.1.0"
+summary: >-
+  New loopback interface between the PumpDesk 2.0 desk and the Rust core with
+  two read routes, a liveness check and a token-guarded version. No existing
+  interface changes and nothing calls it yet.
+semantic_changes: []
+migration_note: ""
+acknowledgements: []

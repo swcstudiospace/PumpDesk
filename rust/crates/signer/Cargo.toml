@@ -1,0 +1,17 @@
+[package]
+name = "pumpdesk-signer"
+description = "PumpDesk 2.0 desk-signer: not built, loads no key"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "desk-signer"
+path = "src/main.rs"
+
+[dependencies]
+
+[lints]
+workspace = true

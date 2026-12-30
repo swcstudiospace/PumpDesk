@@ -18,3 +18,8 @@ prompts-assembled/*.xml.tmp
 .planning/research/.cache/
 .coverage
 coverage.xml
+# PumpDesk 2.0 build output
+rust/target/
+elixir/_build/
+elixir/deps/
+erl_crash.dump

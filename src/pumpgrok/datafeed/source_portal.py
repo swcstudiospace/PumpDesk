@@ -35,6 +35,7 @@ from pumpgrok.replay.clock import Clock
 
 _MAX_FRAMES_PER_MINT = 64
 _MAX_GAPS = 128
+_MAX_MINTS = 512
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +75,7 @@ class PumpPortalSource(BaseDataSource):
         self._stale_after_s = stale_after_s
         self._down_after_s = down_after_s
         self._by_mint: dict[str, deque[dict[str, Any]]] = {}
+        self._cursor_by_mint: dict[str, str] = {}
         self._recent: deque[dict[str, Any]] = deque(maxlen=_MAX_FRAMES_PER_MINT * 4)
         self._cursor: str | None = None
         self._last_frame_at: float | None = None
@@ -120,18 +122,31 @@ class PumpPortalSource(BaseDataSource):
             return True
         self._last_frame_at = self._clock.now()
         signature = frame.get("signature")
+        mint = frame.get("mint")
         if isinstance(signature, str) and signature:
             self._cursor = signature
+            if isinstance(mint, str) and mint:
+                self._cursor_by_mint[mint] = signature
         self._recent.append(frame)
-        mint = frame.get("mint")
         if isinstance(mint, str) and mint:
+            if mint not in self._by_mint and len(self._by_mint) >= _MAX_MINTS:
+                oldest = next(iter(self._by_mint))
+                del self._by_mint[oldest]
+                self._cursor_by_mint.pop(oldest, None)
             bucket = self._by_mint.setdefault(mint, deque(maxlen=_MAX_FRAMES_PER_MINT))
             bucket.append(frame)
         return True
 
     async def _pump_loop(self) -> None:
         while True:
-            await self.pump_once()
+            try:
+                progressed = await self.pump_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                progressed = False
+            if not progressed:
+                await asyncio.sleep(0.1)
 
     async def _record_reconnect(self, detail: str) -> None:
         self._gaps.append(
@@ -157,7 +172,11 @@ class PumpPortalSource(BaseDataSource):
         frames = list(self._by_mint.get(mint, ()))
         if not frames:
             raise UpstreamError(self.name, "upstream", detail=f"no frames observed mint={mint}")
-        return {"mint": mint, "frames": frames, "cursor": self._cursor}
+        cursor = self._cursor_by_mint.get(mint)
+        if cursor is None and frames:
+            last_sig = frames[-1].get("signature")
+            cursor = last_sig if isinstance(last_sig, str) and last_sig else None
+        return {"mint": mint, "frames": frames, "cursor": cursor}
 
     async def health(self) -> Health:
         base = await super().health()

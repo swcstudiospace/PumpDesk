@@ -1,19 +1,19 @@
 {
-  "briefHash": "5a89bc6d25c656508559dc7703025784c35029538bfcb246e38041ce68ef7d87",
+  "briefHash": "1dd7c12631367e9291808b0056798922d58a05fac0276e9b53c0b5da9bc60e22",
   "verdict": {
-    "briefHash": "5a89bc6d25c656508559dc7703025784c35029538bfcb246e38041ce68ef7d87",
+    "briefHash": "1dd7c12631367e9291808b0056798922d58a05fac0276e9b53c0b5da9bc60e22",
     "repo": "swcstudiospace/PumpDesk",
-    "pr": 250,
-    "headSha": "d83b1c2301d49dce81068a1fbb13945dfa253b66",
+    "pr": 305,
+    "headSha": "c90aad27372d2a00d41c0c3565389ecf6fbe9e38",
     "round": 1,
     "score": {
       "score": 4,
       "rubricVersion": "v2",
       "openBlockers": 0,
       "openMajors": 0,
-      "openMinors": 0,
+      "openMinors": 1,
       "openNits": 0,
-      "minorDeduction": 0,
+      "minorDeduction": 0.5,
       "caps": [
         "required stage(s) did not run (incumbent): capped at 4/5 until run or owner-waived"
       ],
@@ -22,17 +22,39 @@
       ],
       "stagesComplete": false
     },
-    "findings": [],
+    "findings": [
+      {
+        "id": "F-1",
+        "repo": "swcstudiospace/PumpDesk",
+        "pr": 305,
+        "headSha": "c90aad27372d2a00d41c0c3565389ecf6fbe9e38",
+        "kind": "security",
+        "severity": "minor",
+        "provenance": "panel:security",
+        "location": {
+          "path": "src/pumpgrok/datafeed/source_portal.py"
+        },
+        "title": "PumpPortalSource._by_mint grows without bound: each distinct mint in a frame creates a new deque entry that is never evicted, so total memory is O(distinct mints) despite the per-mint cap. A long-runn",
+        "body": "PumpPortalSource._by_mint grows without bound: each distinct mint in a frame creates a new deque entry that is never evicted, so total memory is O(distinct mints) despite the per-mint cap. A long-running desk watching the public stream will accumulate entries indefinitely, and an adversary who can cause many distinct mints to be observed (cheap coin creation or injected/relayed frames) can force memory exhaustion and crash the process. The per-mint bound looks like a memory bound but is not one.\n\nChain: 1. Attacker causes many distinct mint values to appear in the observed stream (create many pump.fun coins cheaply, or feed frames via a controlled/relayed source). 2. pump_once stores each frame under its mint via setdefault, creating a new bucket per mint and never deleting old buckets. 3. Only per-bucket length is capped at 64 frames; there is no cap or LRU on the number of mint keys. 4. Memory grows linearly with distinct mints until the desk process OOMs or is restarted, losing live stream state and serving stale cache.",
+        "evidence": "AI-derived finding; severity set by the driver's ceiling enforcement; claimed corroboration \"second independent signal: frame mint field is externally controlled (new coin mints) while __init__ bounds only _recent and _gaps and per-mint deque length, leaving the _by_mint dict itself unbounded in pump_once\" is not driver-verifiable and does not lift the ceiling",
+        "disposition": {
+          "status": "open",
+          "round": 1
+        },
+        "roundRaised": 1,
+        "rubricVersion": "v2"
+      }
+    ],
     "stageRuns": [
       {
         "stage": "kb-context",
         "status": "ran",
-        "detail": "6 parts across 32 files"
+        "detail": "3 parts across 7 files"
       },
       {
         "stage": "ember",
         "status": "ran",
-        "detail": "score 5 confidence 0.95"
+        "detail": "score 5 confidence 0.9"
       },
       {
         "stage": "claude",
@@ -42,7 +64,7 @@
       {
         "stage": "security",
         "status": "ran",
-        "detail": "0 trio findings"
+        "detail": "1 trio findings"
       },
       {
         "stage": "sca",
@@ -52,17 +74,17 @@
       {
         "stage": "opengrep",
         "status": "ran",
-        "detail": "0 finding(s) from 0 match(es) on added lines (32 file(s) scanned, engine cache)"
+        "detail": "0 finding(s) from 0 match(es) on added lines (7 file(s) scanned, engine cache)"
       },
       {
         "stage": "ai-security",
         "status": "ran",
-        "detail": "0 AI finding(s) after ceiling enforcement"
+        "detail": "1 AI finding(s) after ceiling enforcement"
       },
       {
         "stage": "adversary",
-        "status": "ran",
-        "detail": "0 refutation runs"
+        "status": "failed",
+        "detail": "adversary transport failed: muse completion failed (muse: workspace root: /home/runner/work/PumpDesk/PumpDesk (cwd default)\nmuse: warning: rules file at /home/runner/work/PumpDesk/PumpDesk/AGENTS.md exists, but the workspace is untrusted, so it is skipped for this session; restart with --trust-workspace to load project rules\nmuse: Skills: 26 loaded ·)"
       }
     ],
     "panelComplete": false,
@@ -161,17 +183,17 @@
         }
       ]
     },
-    "synthesisAt": 1797887140579,
-    "signature": "888c194fd84cadaa08e5316bd8fe5d17783def23860cb0b9de17747b75bc12b0"
+    "synthesisAt": 1798651144349,
+    "signature": "9ff22e01c8d3d2038bf8df6092e492eeb22f66e21ba03273673c753bd4b1ecff"
   },
   "panelScore": {
     "score": 4,
     "rubricVersion": "v2",
     "openBlockers": 0,
     "openMajors": 0,
-    "openMinors": 0,
+    "openMinors": 1,
     "openNits": 0,
-    "minorDeduction": 0,
+    "minorDeduction": 0.5,
     "caps": [
       "required stage(s) did not run (incumbent): capped at 4/5 until run or owner-waived"
     ],
@@ -181,13 +203,13 @@
     "stagesComplete": false
   },
   "incumbentScore": {
-    "score": 4.5,
+    "score": 0.5,
     "rubricVersion": "v2",
     "openBlockers": 0,
-    "openMajors": 0,
-    "openMinors": 1,
+    "openMajors": 3,
+    "openMinors": 3,
     "openNits": 0,
-    "minorDeduction": 0.5,
+    "minorDeduction": 1.5,
     "caps": [],
     "missingStages": [],
     "stagesComplete": true
@@ -205,19 +227,26 @@
     {
       "stage": "opengrep",
       "status": "ran",
-      "detail": "0 finding(s) from 0 match(es) on added lines (32 file(s) scanned, engine pinned-download)"
+      "detail": "0 finding(s) from 0 match(es) on added lines (7 file(s) scanned, engine pinned-download)"
     },
     {
       "stage": "ai-security",
       "status": "ran",
-      "detail": "0 AI finding(s) after ceiling enforcement"
+      "detail": "1 AI finding(s) after ceiling enforcement"
     }
   ],
   "diff": {
     "agreed": [],
-    "panelOnly": [],
+    "panelOnly": [
+      "src/pumpgrok/datafeed/source_portal.py|security|PumpPortalSource._by_mint grows without bound: each distinct mint in a frame creates a new deque entry that is never evi"
+    ],
     "incumbentOnly": [
-      "docs/SAFETY_INVARIANTS.md|correctness|INV-S-09 still claims the approval grammar `approve <ticket> <mint> <size> <slippage>` equals `rules/pumpgrok-team.mdc:3"
+      "src/pumpgrok/datafeed/source_portal.py|correctness|fetch({'mint': m}) is documented to return the mint's frames plus the last signature seen for it, but returns the global",
+      "src/pumpgrok/datafeed/source_portal.py|optimisation|_by_mint grows one entry per distinct mint observed with no cap on the number of keys. Each bucket is bounded but the di",
+      "src/pumpgrok/datafeed/source_portal.py|runtime|The pump loop calls pump_once() with no sleep or backoff. pump_once returns False immediately on TimeoutError (silence) ",
+      "src/pumpgrok/datafeed/source_portal.py|security|PumpPortalSource stores frames in _by_mint, a dict keyed by attacker-controlled mint with a bounded deque per mint but n",
+      "src/pumpgrok/datafeed/source_pumpfun.py|correctness|isinstance(x, int) is used for limit/offset/amount/slippage_bps but bool is a subclass of int, so True/False pass as 1/0",
+      "src/pumpgrok/datafeed/source_pumpfun.py|security|The coin fetch interpolates the caller-controlled mint directly into the request path without URL-encoding. A mint conta"
     ]
   },
   "perLens": [
@@ -244,9 +273,9 @@
     },
     {
       "lens": "security",
-      "raised": 0,
+      "raised": 1,
       "matched": 0,
-      "precision": 1,
+      "precision": 0,
       "recall": 0
     },
     {
@@ -258,7 +287,7 @@
     }
   ],
   "spend": {
-    "runId": "ci-swcstudiospace/PumpDesk-250-d83b1c2301d4",
+    "runId": "ci-swcstudiospace/PumpDesk-305-c90aad27372d",
     "phase": "panel-shadow",
     "estimatedTokens": 96500
   }

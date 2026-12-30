@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -63,14 +64,14 @@ class PumpfunRestSource(BaseDataSource):
             mint = request.get("mint")
             if not isinstance(mint, str) or not mint:
                 raise UpstreamError(self.name, "request", detail="coin needs a mint")
-            data = await self._http.get_json(f"{self._base_url}/coins/{mint}")
+            data = await self._http.get_json(f"{self._base_url}/coins/{quote(mint, safe='')}")
             if not isinstance(data, dict):
                 raise UpstreamError(self.name, "decode", detail="coin payload is not an object")
             return data
         if kind == "coins":
             limit = request.get("limit", 50)
             offset = request.get("offset", 0)
-            if not isinstance(limit, int) or not isinstance(offset, int):
+            if type(limit) is not int or type(offset) is not int:
                 raise UpstreamError(self.name, "request", detail="limit/offset must be ints")
             params = {
                 "offset": max(0, offset),

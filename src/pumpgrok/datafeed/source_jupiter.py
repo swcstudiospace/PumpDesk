@@ -60,9 +60,9 @@ class JupiterSource(BaseDataSource):
             raise UpstreamError(self.name, "request", detail="input_mint required")
         if not isinstance(output_mint, str) or not output_mint:
             raise UpstreamError(self.name, "request", detail="output_mint required")
-        if not isinstance(amount, int) or amount <= 0:
+        if type(amount) is not int or amount <= 0:
             raise UpstreamError(self.name, "request", detail="amount must be a positive int")
-        if not isinstance(slippage_bps, int) or slippage_bps < 0:
+        if type(slippage_bps) is not int or slippage_bps < 0:
             raise UpstreamError(self.name, "request", detail="slippage_bps must be an int >= 0")
         result = await get_quote(
             input_mint,

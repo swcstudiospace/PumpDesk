@@ -198,6 +198,7 @@ class FakeFrameSource:
         self.reconnects = 0
 
     async def next_frame(self) -> object:
+        await asyncio.sleep(0)  # a real socket always yields; the fake must too
         if not self._script:
             if self._block_when_empty:
                 await asyncio.sleep(3600)  # a live socket's silence; cancelled by aclose

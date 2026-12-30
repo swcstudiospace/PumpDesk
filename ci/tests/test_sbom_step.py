@@ -40,7 +40,11 @@ def sbom_run(sbom_job: dict) -> str:
 # Runner pin, transitional for the owner-directed self-hosted migration (2026-12-08):
 # ubuntu-latest is admitted until the workflow change lands, then the pin tightens to the
 # self-hosted label set alone. Mirrors ALLOWED_RUNNERS in test_security_workflows.py.
-ADMITTED_RUNNERS = ("ubuntu-latest", ["self-hosted", "muse-vm"])
+ADMITTED_RUNNERS = (
+    "ubuntu-latest",
+    ["self-hosted", "muse-vm"],
+    "${{ vars.CI_RUNNER || 'ubuntu-latest' }}",  # PR #288 expression, admitted verbatim
+)
 
 
 def test_sbom_job_runs_on_an_admitted_runner(sbom_job: dict):

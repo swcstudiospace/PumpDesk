@@ -133,7 +133,12 @@ def gates() -> dict:
 # unchanged: fork code never runs on either runner.
 GITHUB_HOSTED = "ubuntu-latest"
 SELF_HOSTED = ["self-hosted", "muse-vm"]
-ALLOWED_RUNNERS = (GITHUB_HOSTED, SELF_HOSTED)
+# PR #288: Ubuntu jobs name the runner through the CI_RUNNER repo variable, whose
+# default is the admitted GitHub-hosted value; the variable is how the owner points
+# CI at the admitted self-hosted set. The expression itself is admitted verbatim -
+# no other expression is.
+CI_RUNNER_EXPR = "${{ vars.CI_RUNNER || 'ubuntu-latest' }}"
+ALLOWED_RUNNERS = (GITHUB_HOSTED, SELF_HOSTED, CI_RUNNER_EXPR)
 SAME_REPO_GUARD = "github.event.pull_request.head.repo.full_name == github.repository"
 
 

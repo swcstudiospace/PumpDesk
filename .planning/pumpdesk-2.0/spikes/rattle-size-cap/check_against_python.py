@@ -41,9 +41,9 @@ def check_rounding(samples: int = 200_000) -> int:
     values += [10**k + d for k in range(0, 20) for d in (-1, 0, 1) if 0 <= 10**k + d <= U64_MAX]
     values += [rng.randrange(0, U64_MAX + 1) for _ in range(samples)]
     bad = [e for e in values if spec_cap(e) != desk_cap(e)]
-    print(f"rounding: {len(values)} equities checked, {len(bad)} differ")
+    print(f"rounding: {len(values)} equities checked, {len(bad)} differ")  # noqa: T201  (this spike is a CLI cross-check; stdout is its interface)
     for e in bad[:5]:
-        print(f"  equity={e} spec={spec_cap(e)} desk={desk_cap(e)}")
+        print(f"  equity={e} spec={spec_cap(e)} desk={desk_cap(e)}")  # noqa: T201  (this spike is a CLI cross-check; stdout is its interface)
     return len(bad)
 
 
@@ -64,8 +64,8 @@ def check_demo(text: str) -> int:
         want = desk_rule(requested, equity)
         if (size, capped) != want or cap != desk_cap(equity):
             bad += 1
-            print(f"  MISMATCH {line.strip()} desk={want} desk_cap={desk_cap(equity)}")
-    print(f"demo rows: {rows} checked against the desk rule, {bad} differ")
+            print(f"  MISMATCH {line.strip()} desk={want} desk_cap={desk_cap(equity)}")  # noqa: T201  (this spike is a CLI cross-check; stdout is its interface)
+    print(f"demo rows: {rows} checked against the desk rule, {bad} differ")  # noqa: T201  (this spike is a CLI cross-check; stdout is its interface)
     return bad
 
 

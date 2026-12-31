@@ -104,7 +104,11 @@ class RecordedDataSource:
             newest = max(float(record["ts"]) for record in self._records)
             self._fetched_at = datetime.fromtimestamp(newest, UTC)
         else:
-            self._fetched_at = datetime.now(UTC)
+            # No records and no declared moment: the epoch stands in.
+            # This module never reads a wall clock (the desk's clock
+            # discipline); an empty source raises DataStale on fetch
+            # before its freshness is ever consulted.
+            self._fetched_at = datetime.fromtimestamp(0, UTC)
 
     async def fetch(self, request: Mapping[str, Any], *, max_age_s: float) -> tuple[Any, Freshness]:
         if not self._records:

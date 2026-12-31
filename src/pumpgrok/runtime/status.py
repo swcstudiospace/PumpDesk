@@ -171,45 +171,51 @@ class StatusSnapshot:
                 snapshot.state = RuntimeState(str(value))
             elif key in snapshot.__dataclass_fields__:
                 setattr(snapshot, key, value)
-        # Fail closed on a corrupt/hand-edited file: arbitrary JSON types
-        # propagated into typed fields must not reach callers.
-        int_fields = ("steps_done", "steps_total", "fills", "refusals", "ledger_events")
-        optional_int_fields = ("pid", "equity_lamports", "final_equity_lamports")
-        str_fields = (
-            "run_id",
-            "strategy_id",
-            "started_at",
-            "updated_at",
-            "finished_at",
-            "halted",
-            "stop_cause",
-            "failure_cause",
-            "detail",
-        )
-
-        def _is_int(value: Any) -> bool:
-            return isinstance(value, int) and not isinstance(value, bool)
-
-        for name in int_fields:
-            if not _is_int(getattr(snapshot, name)):
-                raise ValueError(f"status field {name!r} must be an integer")
-        for name in optional_int_fields:
-            value = getattr(snapshot, name)
-            if value is not None and not _is_int(value):
-                raise ValueError(f"status field {name!r} must be an integer or null")
-        for name in str_fields:
-            value = getattr(snapshot, name)
-            if value is not None and not isinstance(value, str):
-                raise ValueError(f"status field {name!r} must be a string or null")
-        if not isinstance(snapshot.sources, list) or not all(
-            isinstance(item, dict) for item in snapshot.sources
-        ):
-            raise ValueError("status field 'sources' must be a list of objects")
-        for name in ("resources", "bounds"):
-            value = getattr(snapshot, name)
-            if value is not None and not isinstance(value, dict):
-                raise ValueError(f"status field {name!r} must be an object or null")
+        _validate_field_types(snapshot)
         return snapshot
+
+
+_INT_FIELDS = ("steps_done", "steps_total", "fills", "refusals", "ledger_events")
+_OPTIONAL_INT_FIELDS = ("pid", "equity_lamports", "final_equity_lamports")
+_STR_FIELDS = (
+    "run_id",
+    "strategy_id",
+    "started_at",
+    "updated_at",
+    "finished_at",
+    "halted",
+    "stop_cause",
+    "failure_cause",
+    "detail",
+)
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _validate_field_types(snapshot: StatusSnapshot) -> None:
+    """Fail closed on a corrupt/hand-edited status file: arbitrary JSON
+    types propagated into typed fields must not reach callers."""
+    for name in _INT_FIELDS:
+        if not _is_int(getattr(snapshot, name)):
+            raise ValueError(f"status field {name!r} must be an integer")
+    for name in _OPTIONAL_INT_FIELDS:
+        value = getattr(snapshot, name)
+        if value is not None and not _is_int(value):
+            raise ValueError(f"status field {name!r} must be an integer or null")
+    for name in _STR_FIELDS:
+        value = getattr(snapshot, name)
+        if value is not None and not isinstance(value, str):
+            raise ValueError(f"status field {name!r} must be a string or null")
+    if not isinstance(snapshot.sources, list) or not all(
+        isinstance(item, dict) for item in snapshot.sources
+    ):
+        raise ValueError("status field 'sources' must be a list of objects")
+    for name in ("resources", "bounds"):
+        value = getattr(snapshot, name)
+        if value is not None and not isinstance(value, dict):
+            raise ValueError(f"status field {name!r} must be an object or null")
 
 
 def write_snapshot(path: Path, snapshot: StatusSnapshot) -> None:

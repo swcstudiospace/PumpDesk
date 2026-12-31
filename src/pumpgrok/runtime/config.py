@@ -79,10 +79,7 @@ class RuntimeConfig:
     def params_dict(self) -> dict[str, int]:
         return dict(self.strategy_params)
 
-    def validate(self) -> None:
-        """Refuse an unsafe configuration, naming the offending field."""
-        if self.max_steps < 1:
-            raise RuntimeConfigError(f"max_steps must be >= 1, got {self.max_steps}")
+    def _validate_durations(self) -> None:
         for name, value in (
             ("max_seconds", self.max_seconds),
             ("tick_interval_s", self.tick_interval_s),
@@ -96,12 +93,22 @@ class RuntimeConfig:
             raise RuntimeConfigError(f"tick_interval_s must be >= 0, got {self.tick_interval_s}")
         if self.max_age_s <= 0:
             raise RuntimeConfigError(f"max_age_s must be > 0, got {self.max_age_s}")
-        if self.memory_max_bytes <= 0:
-            raise RuntimeConfigError(f"memory_max_bytes must be > 0, got {self.memory_max_bytes}")
-        if self.cpu_quota_percent <= 0:
-            raise RuntimeConfigError(f"cpu_quota_percent must be > 0, got {self.cpu_quota_percent}")
-        if self.disk_max_bytes <= 0:
-            raise RuntimeConfigError(f"disk_max_bytes must be > 0, got {self.disk_max_bytes}")
+
+    def _validate_bounds(self) -> None:
+        for name, value in (
+            ("memory_max_bytes", self.memory_max_bytes),
+            ("cpu_quota_percent", self.cpu_quota_percent),
+            ("disk_max_bytes", self.disk_max_bytes),
+        ):
+            if value <= 0:
+                raise RuntimeConfigError(f"{name} must be > 0, got {value}")
+
+    def validate(self) -> None:
+        """Refuse an unsafe configuration, naming the offending field."""
+        if self.max_steps < 1:
+            raise RuntimeConfigError(f"max_steps must be >= 1, got {self.max_steps}")
+        self._validate_durations()
+        self._validate_bounds()
         if not is_known_strategy(self.strategy_id):
             raise RuntimeConfigError(f"unknown strategy_id: {self.strategy_id!r}")
 

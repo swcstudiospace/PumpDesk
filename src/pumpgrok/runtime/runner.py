@@ -186,27 +186,40 @@ def run_session(
     except Exception as exc:  # corrupt ledger, unwritable dir, etc. refuse fail-closed
         return _fail(config, snap, f"setup: {exc}", EXIT_CONFIG)
     try:
-        if state_dir_bytes(config.state_dir) > config.disk_max_bytes:
-            return _fail(
-                config,
-                snap,
-                "bound: state directory is already past its disk cap"
-                f" ({config.disk_max_bytes} bytes); refusing to add to it",
-                EXIT_CONFIG,
-            )
-        try:
-            refused = _reconcile(config, store, snap)
-            if refused is not None:
-                return refused
-            prepared = _prepare_tape(config, snap)
-            if isinstance(prepared, RunOutcome):
-                return prepared
-            return _drive(config, store, snap, gate, prepared, sleep=sleep, monotonic=monotonic)
-        except Exception as exc:  # store/write failures must not traceback with STARTING left
-            return _fail(config, snap, f"run failed: {exc}", EXIT_CONFIG)
+        return _run_stages(config, store, snap, gate, sleep=sleep, monotonic=monotonic)
     finally:
         with contextlib.suppress(Exception):
             store.close()
+
+
+def _run_stages(
+    config: RuntimeConfig,
+    store: LedgerStore,
+    snap: StatusSnapshot,
+    gate: _StopGate,
+    *,
+    sleep: Callable[[float], None],
+    monotonic: Callable[[], float],
+) -> RunOutcome:
+    """Disk bound first, then reconcile, tape build and the drive itself."""
+    if state_dir_bytes(config.state_dir) > config.disk_max_bytes:
+        return _fail(
+            config,
+            snap,
+            "bound: state directory is already past its disk cap"
+            f" ({config.disk_max_bytes} bytes); refusing to add to it",
+            EXIT_CONFIG,
+        )
+    try:
+        refused = _reconcile(config, store, snap)
+        if refused is not None:
+            return refused
+        prepared = _prepare_tape(config, snap)
+        if isinstance(prepared, RunOutcome):
+            return prepared
+        return _drive(config, store, snap, gate, prepared, sleep=sleep, monotonic=monotonic)
+    except Exception as exc:  # store/write failures must not traceback with STARTING left
+        return _fail(config, snap, f"run failed: {exc}", EXIT_CONFIG)
 
 
 def _reconcile(

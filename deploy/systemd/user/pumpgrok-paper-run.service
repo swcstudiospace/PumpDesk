@@ -1,0 +1,45 @@
+# Pumpgrok supervised paper run — Wave 4, U4.1.
+#
+# One bounded paper session per start. An operator starts it; an operator
+# stops it; nothing else does either. There is deliberately NO [Install]
+# section: the unit cannot be enabled, so it never starts at boot or
+# login, and Restart=no below means a stopped or finished run is never
+# resurrected — the 2026-12-22 guardian-hook resurrection is the recorded
+# failure this unit is designed against. Component-level restarts happen
+# only inside a running session's own policy, never at this layer.
+#
+# Install (see README.md in this directory):
+#   cp deploy/systemd/user/pumpgrok-paper-run.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+# Operate:
+#   systemctl --user start pumpgrok-paper-run
+#   systemctl --user stop pumpgrok-paper-run
+#   systemctl --user status pumpgrok-paper-run
+
+[Unit]
+Description=Pumpgrok supervised paper run (bounded, operator-started, paper only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/pumpgrok-runtime
+ExecStart=%h/pumpgrok-runtime/.venv/bin/python -m pumpgrok.runtime run
+Environment=PUMPGROK_RUNTIME__STATE_DIR=%S/pumpgrok-paper
+Environment=PUMPGROK_RUNTIME__LOG_DIR=%L/pumpgrok-paper
+Environment=PUMPGROK_RUNTIME__TAPE_RECORDS=%S/pumpgrok-paper/tape-records.json
+Environment=PUMPGROK_RUNTIME__MAX_STEPS=500
+Environment=PUMPGROK_RUNTIME__MAX_SECONDS=900
+Environment=PUMPGROK_RUNTIME__TICK_INTERVAL_S=0.25
+StateDirectory=pumpgrok-paper
+LogsDirectory=pumpgrok-paper
+Restart=no
+CPUQuota=100%
+MemoryHigh=768M
+MemoryMax=1G
+TasksMax=128
+TimeoutStopSec=45
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pumpgrok-paper-run

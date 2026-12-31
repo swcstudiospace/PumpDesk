@@ -44,6 +44,7 @@ executes on the ledger, not through the router's place machinery).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -199,6 +200,7 @@ class SessionResult:
     final_equity_lamports: int
     events_written: int
     stale_marks: int = 0
+    stopped: bool = False
 
 
 @dataclass
@@ -260,6 +262,8 @@ class PaperSession:
         tape: Tape,
         strategies: dict[str, Any],
         allocation: Allocation,
+        *,
+        on_step: Callable[[int], bool] | None = None,
     ) -> SessionResult:
         held = self._held_reason()
         if held is not None:
@@ -272,6 +276,7 @@ class PaperSession:
             )
 
         runtime = StrategyRuntime(Tape(ticks=()), strategies, allocation)
+        stopped = False
         cash = self._day_start_equity
         positions: dict[str, _Position] = {}
         last_price: dict[str, int] = {}
@@ -282,6 +287,12 @@ class PaperSession:
         halted: str | None = None
 
         for tick_index, tick in enumerate(tape.ticks):
+            if on_step is not None and on_step(tick_index):
+                # The supervisor's stop gate (operator stop or a bound
+                # breach): drive nothing further; the ticks already
+                # driven stand on the ledger exactly as executed.
+                stopped = True
+                break
             last_price[tick.mint] = tick.price_lamports
             last_seen[tick.mint] = tick_index
             try:
@@ -351,6 +362,7 @@ class PaperSession:
             final_equity_lamports=final_equity,
             events_written=events_written,
             stale_marks=stale_marks,
+            stopped=stopped,
         )
 
     def _execute(

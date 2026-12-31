@@ -123,6 +123,8 @@ def test_deadline_bound_stops_the_run(tmp_path: Path) -> None:
     assert snapshot is not None
     assert snapshot.stop_cause is not None
     assert snapshot.stop_cause.startswith("bound: max_seconds")
+    # Stopped at tick 1: tick 0 completed, so one tick is done.
+    assert snapshot.steps_done == 1
 
 
 def test_failed_reconcile_refuses_the_run(tmp_path: Path) -> None:
@@ -197,6 +199,48 @@ def test_latched_halt_refuses_the_session(tmp_path: Path) -> None:
     assert snapshot is not None
     assert snapshot.halted is not None
     assert "operator_halt" in snapshot.halted
+    # Held before any tick: nothing completed.
+    assert snapshot.steps_done == 0
+
+
+def test_daily_loss_halt_counts_the_halting_tick(tmp_path: Path) -> None:
+    mints = [
+        "MintA1111111111111111111111111111111111111",
+        "MintB1111111111111111111111111111111111111",
+        "MintC1111111111111111111111111111111111111",
+    ]
+    records: list[dict] = []
+    ts = 1_700_000_000.0
+    for prices in ([100, 100, 100], [120, 120, 120], [6, 6, 6]):
+        for mint, price in zip(mints, prices, strict=True):
+            records.append(
+                {
+                    "ts": ts,
+                    "mint": mint,
+                    "price_lamports": price * SCALE,
+                    "buyers": 5,
+                    "buy_lamports": 10,
+                    "sell_lamports": 1,
+                }
+            )
+            ts += 60.0
+    tape_path = tmp_path / "tape.json"
+    tape_path.write_text(json.dumps(records))
+    config = RuntimeConfig(
+        state_dir=tmp_path / "state",
+        log_dir=tmp_path / "logs",
+        tape_records_path=tape_path,
+        tick_interval_s=0.0,
+        strategy_params=(("breakout_bps", 1000), ("size_lamports", 200_000_000)),
+    )
+    outcome = run_session(config)
+    assert outcome.result is not None
+    assert outcome.result.halted == "daily_loss"
+    snapshot = read_snapshot(config.status_path)
+    assert snapshot is not None
+    assert snapshot.steps_total == 9
+    # All nine ticks were driven; the last one tripped the halt.
+    assert snapshot.steps_done == 9
 
 
 def test_empty_corpus_is_refused_at_the_tape_build(tmp_path: Path) -> None:

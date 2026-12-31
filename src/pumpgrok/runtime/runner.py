@@ -283,7 +283,14 @@ def _drive(
     write_snapshot(config.status_path, snap)
     deadline = monotonic() + config.max_seconds
 
+    last_index: int | None = None
+
     def on_step(index: int) -> bool:
+        nonlocal last_index
+        last_index = index
+        # Ticks before ``index`` are complete; a stop here leaves this
+        # count standing, so it is set before the stop checks below.
+        snap.steps_done = index
         if gate.requested:
             return True
         if monotonic() >= deadline:
@@ -305,6 +312,12 @@ def _drive(
         return False
 
     result = session.run(tape, {config.strategy_id: strategy}, allocation, on_step=on_step)
+    if result.halted is not None and last_index is not None and not result.stopped:
+        # The halting tick was driven to completion; ``on_step`` had
+        # recorded it as in progress, so it counts as done. A halt held
+        # before the session drove any tick (``last_index is None``)
+        # leaves the count at zero.
+        snap.steps_done = last_index + 1
     return _finish(config, store, snap, gate, steps_total=len(tape.ticks), result=result)
 
 

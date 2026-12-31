@@ -401,7 +401,9 @@ def test_clamped_sell_records_partial_fraction(tmp_path: Path) -> None:
         )
         for index in range(2)
     ]
-    result = session.run(Tape.from_ticks(ticks), {"momentum_breakout": _BuyThenOversell()}, allocation)
+    result = session.run(
+        Tape.from_ticks(ticks), {"momentum_breakout": _BuyThenOversell()}, allocation
+    )
     assert result.fills == 2
     sells = [
         row
@@ -413,7 +415,7 @@ def test_clamped_sell_records_partial_fraction(tmp_path: Path) -> None:
 
 
 def test_session_stops_stepping_at_halt(tmp_path: Path) -> None:
-    session, store = _session(tmp_path)
+    session, _store = _session(tmp_path)
     cap = 200_000_000
     inner = MomentumBreakoutStrategy({"breakout_bps": 1000, "size_lamports": cap})
 

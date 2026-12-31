@@ -1,0 +1,46 @@
+{
+ "approved_by": "human:Ove (main chat 2026-12-31 12:33 AEDT, board card run Card 26: 'Continue \u2014 run Wave 3, paper-first as commissioned')",
+ "bot": "bot-02-risk",
+ "branch": "bot-02-risk/w3-strategy-infrastructure",
+ "claims": [
+  {
+   "claim": "U3.1: strategies/source_feed.py bridges the frozen Wave 2 DataSource protocol to the strategy tape. A tape builds only from a healthy, fresh source: DOWN refuses with the health detail named, a stale fetch refuses with age vs budget named (FeedPaused), an empty source raises the protocol's own DataStale. Served records are cross-checked against the source's own freshness claim (future-dated ticks, or a newest tick older than the claimed age plus budget, refuse the build) \u2014 review round 1 finding F-2, fixed. RecordedDataSource serves recorded tick corpora through the same protocol; its fetch moment derives from the corpus itself.",
+   "evidence_command_index": 0
+  },
+  {
+   "claim": "U3.2: evaluate_strategy drives a registered strategy over a tape through the one StrategyRuntime and grades the run into a promotion EvidenceView. Eligibility requires the per-trade cap AND the aggregate: total size within the paper equity, and no allocation refusal (a run the runtime refuses for overspend grades ineligible with the refusal named) \u2014 review round 1 finding F-1, evaluation half, fixed.",
+   "evidence_command_index": 0
+  },
+  {
+   "claim": "U3.3: PaperSession executes strategy intents as ledgered paper fills (FillRecorded, PositionOpened/PositionClosed at the edges) under the coded parameters with no paper exemption switches: a budget carrying paper_daily_loss_halt_fraction or paper_drawdown_halt_fraction is refused at construction; the per-trade cap (max_trade_fraction, 0.02 of paper equity) is enforced at execution, never trimmed; buys refuse past available cash, so aggregate exposure can never exceed paper equity however the caller draws slices (F-1, execution half, fixed); the daily-loss halt at the capped fraction appends HaltSet (set_by=strategy_paper_session) and the session stops stepping, and the stop-state reader makes a halted or killed ledger refuse the next session outright.",
+   "evidence_command_index": 0
+  },
+  {
+   "claim": "Boundaries held: paper-first throughout; the live path stays dormant and unarmed; the PR diff contains no file under src/pumpgrok/execution/live or services/desk-signer; keyless only; fixtures local-only. The .planning write-back travels as its own bot-00-chief PR (#313) because STATE.md is chief-owned under G-1.",
+   "evidence_command_index": 1
+  },
+  {
+   "claim": "PR #305 follow-up disposition: its waiver-noted gates and Gitleaks (secrets) failures do not reproduce on main \u2014 post-merge push runs at 7f8b7d43 show Quality Gates and Security PR Gate SUCCESS with #305's content included. This lane established the gates failure modes for its own PRs instead (non-seat branch name; a chief-owned file on the risk branch; a missing G-2 receipt) and fixed each in turn.",
+   "evidence_command_index": 1
+  }
+ ],
+ "commands": [
+  {
+   "cmd": "uv run pytest tests/strategies/test_paper_session.py -q (17 tests: bridge gates incl. freshness cross-checks, exemption refusal, cap + aggregate grading, ledgered fills with store.verify(), cash-sufficiency bound, halt trip + latch + stop-stepping, oversell bound, pre-set kill refusal)",
+   "exit_code": 0,
+   "note": "All 17 pass on the PR head; neighbouring trees (tests/strategies, tests/execution, tests/core) also green."
+  },
+  {
+   "cmd": "git diff origin/main --stat -- src/pumpgrok/execution/live services/desk-signer (empty) + ruff check / ruff format --check / mypy --strict on the new modules",
+   "exit_code": 0,
+   "note": "Untouched-paths proof and static gates clean on src/pumpgrok/strategies/source_feed.py and paper_session.py."
+  }
+ ],
+ "task_id": "pumpgrok-w3-strategy-infrastructure",
+ "task": "Pumpgrok WEB3 upgrade Wave 3 \u2014 agentic strategy infrastructure: definition, evaluation, paper execution (U3.1-U3.3)",
+ "unverified": [
+  "Full make check not run end-to-end locally (the full fast suite was still running on the loaded Texas host at PR time); CI runs the canonical suite on the PR and is the deciding run.",
+  "The source-feed bridge is proven against recorded corpora through the frozen protocol; per-adapter live payload mapping (portal frames to tick records) is a Wave 4 runtime-composition concern, not claimed here.",
+  "PR #305's own gates failure cause was not established (its branch was G-1 compliant); the disposition rests on main's post-merge green runs, not on a root-cause for that historical failure."
+ ]
+}

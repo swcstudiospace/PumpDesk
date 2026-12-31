@@ -24,6 +24,7 @@ from pumpgrok.core.errors import DataStale
 from pumpgrok.core.risk_budget import RiskBudget
 from pumpgrok.ledger.store import LedgerStore
 from pumpgrok.strategies.allocation import Allocation
+from pumpgrok.strategies.base import Intent
 from pumpgrok.strategies.momentum_breakout import MomentumBreakoutStrategy
 from pumpgrok.strategies.paper_session import (
     ExemptionRefused,
@@ -104,6 +105,30 @@ def test_empty_recorded_source_raises_data_stale() -> None:
     source = RecordedDataSource([])
     with pytest.raises(DataStale):
         asyncio.run(build_tape(source, max_age_s=120.0))
+
+
+def test_build_tape_refuses_records_older_than_the_sources_own_claim() -> None:
+    # The source claims a fetch "now" at age 0, but its records are from
+    # the corpus epoch: the bridge cross-checks the claim and refuses.
+    source = RecordedDataSource(_records([100 * SCALE]), fetched_at=datetime.now(UTC), age_s=0.0)
+    with pytest.raises(FeedPaused) as excinfo:
+        asyncio.run(build_tape(source, max_age_s=120.0))
+    assert "freshness claim" in excinfo.value.cause
+
+
+def test_build_tape_refuses_future_dated_ticks() -> None:
+    records = _records([100 * SCALE])
+    fetched = datetime.fromtimestamp(records[0]["ts"], UTC)
+    source = RecordedDataSource(records, fetched_at=fetched, age_s=0.0)
+    # The tick sits exactly at the claimed fetch moment: allowed. A second
+    # record an hour later than the claim is future-dated: refused.
+    tape = asyncio.run(build_tape(source, max_age_s=120.0))
+    assert len(tape.ticks) == 1
+    records[0]["ts"] += 3600.0
+    source = RecordedDataSource(records, fetched_at=fetched, age_s=0.0)
+    with pytest.raises(FeedPaused) as excinfo:
+        asyncio.run(build_tape(source, max_age_s=120.0))
+    assert "future-dated" in excinfo.value.cause
 
 
 # -- U3.3 (construction): no exemption switches on the strategy path --------
@@ -234,6 +259,80 @@ def test_paper_session_trips_daily_loss_halt_and_latches(tmp_path: Path) -> None
     result2 = _run_breakout(session2, _tape(_BREAKOUT_PRICES))
     assert result2.halted is not None and "halt" in result2.halted
     assert result2.fills == 0
+
+
+class _StubStrategy:
+    """Emits one cap-sized buy for every fresh mint it sees (F-1 driver)."""
+
+    def __init__(self, size_lamports: int) -> None:
+        self._size = size_lamports
+        self._fired: set[str] = set()
+
+    @property
+    def id(self) -> str:
+        return "momentum_breakout"
+
+    def on_tick(self, tick) -> None:
+        pass
+
+    def decide(self, context):
+        last = context.tape[-1]
+        if last.mint in self._fired:
+            return None
+        self._fired.add(last.mint)
+        return Intent(
+            strategy_id=self.id,
+            side="buy",
+            mint=last.mint,
+            size_lamports=self._size,
+            reason="stub",
+        )
+
+
+def _many_mint_tape(count: int) -> Tape:
+    return Tape.from_ticks(
+        [
+            Tick(
+                ts=1_700_000_000.0 + 60.0 * index,
+                mint=f"Mint{index:03d}111111111111111111111111111111",
+                price_lamports=100 * SCALE,
+                buyers=5,
+                buy_lamports=10,
+                sell_lamports=1,
+            )
+            for index in range(count)
+        ]
+    )
+
+
+def test_session_cash_sufficiency_bounds_aggregate_exposure(tmp_path: Path) -> None:
+    # Equity 0.05 SOL; the coded cap is 1,000,000 lamports. The caller's
+    # allocation is drawn far past the equity on purpose: the session's
+    # own cash check, not the slice, must be what stops the spending.
+    store = LedgerStore(str(tmp_path / "ledger.sqlite"))
+    budget = _budget(paper_equity_sol=Decimal("0.05"))
+    session = PaperSession(store=store, budget=budget)
+    cap = 1_000_000
+    stub = _StubStrategy(cap)
+    allocation = Allocation(
+        desk_budget_lamports=60 * cap, slices_lamports={"momentum_breakout": 60 * cap}
+    )
+    result = session.run(_many_mint_tape(60), {"momentum_breakout": stub}, allocation)
+    assert result.fills == 50  # exactly the equity, at one cap-sized buy each
+    assert len(result.refusals) == 10
+    assert result.final_equity_lamports >= 0
+    fills = [row for row in store.read(limit=None) if row["type"] == "FillRecorded"]
+    assert len(fills) == 50
+    assert store.verify()
+
+
+def test_evaluation_grades_aggregate_over_budget_run_ineligible() -> None:
+    budget = _budget()
+    cap = 200_000_000
+    stub = _StubStrategy(cap)
+    summary = evaluate_strategy(stub, _many_mint_tape(60), budget=budget)
+    assert not summary.within_cap
+    assert not summary.evidence().eligible
 
 
 def test_session_refuses_when_kill_switch_already_set(tmp_path: Path) -> None:

@@ -12,6 +12,11 @@ source's own health contract —
   health detail);
 * a fetch whose :class:`~pumpgrok.core.datasource.Freshness` is stale
   beyond the caller's budget refuses the build the same way;
+* the served records are cross-checked against the freshness the source
+  itself claims: a tick dated after the claimed fetch moment, or a
+  newest tick older than the claimed age plus budget allows, refuses
+  the build — a source cannot advertise itself fresh while serving
+  records its own claim contradicts;
 * a source with nothing to serve raises the protocol's
   :class:`~pumpgrok.core.errors.DataStale` itself; the bridge never papers
   over an empty fetch with fabricated ticks.
@@ -91,7 +96,15 @@ class RecordedDataSource:
         self._health_detail = health_detail
         self._consecutive_failures = consecutive_failures
         self._age_s = age_s
-        self._fetched_at = fetched_at if fetched_at is not None else datetime.now(UTC)
+        if fetched_at is not None:
+            self._fetched_at = fetched_at
+        elif self._records:
+            # The corpus's own fetch moment: its newest tick. Claiming
+            # "now" for a recorded corpus would contradict the records.
+            newest = max(float(record["ts"]) for record in self._records)
+            self._fetched_at = datetime.fromtimestamp(newest, UTC)
+        else:
+            self._fetched_at = datetime.now(UTC)
 
     async def fetch(self, request: Mapping[str, Any], *, max_age_s: float) -> tuple[Any, Freshness]:
         if not self._records:
@@ -142,4 +155,21 @@ async def build_tape(source: DataSource, *, max_age_s: float) -> Tape:
     records = [value for value in values if isinstance(value, Mapping)]
     if len(records) != len(values):
         raise FeedPaused(source.name, "fetch served a non-record value; tape refused")
-    return Tape.from_ticks([_tick_from_record(record) for record in records])
+    ticks = [_tick_from_record(record) for record in records]
+    if ticks:
+        fetched_epoch = freshness.fetched_at.timestamp()
+        newest = max(tick.ts for tick in ticks)
+        if newest > fetched_epoch:
+            raise FeedPaused(
+                source.name,
+                f"future-dated tick: newest tick {newest} is after the claimed "
+                f"fetch moment {fetched_epoch}",
+            )
+        if newest < fetched_epoch - freshness.age_s - freshness.max_age_s:
+            raise FeedPaused(
+                source.name,
+                "records older than the source's own freshness claim: newest "
+                f"tick {newest}, claimed fetch {fetched_epoch} at age "
+                f"{freshness.age_s}s with budget {freshness.max_age_s}s",
+            )
+    return Tape.from_ticks(ticks)

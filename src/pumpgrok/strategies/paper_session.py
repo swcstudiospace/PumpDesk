@@ -111,9 +111,22 @@ class EvaluationSummary:
     def max_size_lamports(self) -> int:
         return max((intent.size_lamports for intent in self.intents), default=0)
 
+    refusal: str | None = None
+
     @property
     def within_cap(self) -> bool:
-        return self.max_size_lamports <= self.size_cap_lamports
+        """Inside the coded parameters: per-trade cap AND aggregate budget.
+
+        The per-trade cap alone would grade a run of fifty cap-sized
+        buys as eligible while it spends the desk many times over, so
+        eligibility also requires the run's total size to fit the paper
+        equity it was graded against, and no allocation refusal.
+        """
+        return (
+            self.refusal is None
+            and self.max_size_lamports <= self.size_cap_lamports
+            and self.total_size_lamports <= self.equity_lamports
+        )
 
     def evidence(self) -> EvidenceView:
         """The run as promotion evidence: eligible only inside the cap."""
@@ -128,6 +141,7 @@ class EvaluationSummary:
                 "max_size_lamports": self.max_size_lamports,
                 "size_cap_lamports": self.size_cap_lamports,
                 "equity_lamports": self.equity_lamports,
+                "refusal": self.refusal,
             },
         )
 
@@ -151,13 +165,21 @@ def evaluate_strategy(
     equity = budget.paper_equity_lamports
     allocation = Allocation(desk_budget_lamports=equity, slices_lamports={strategy_id: equity})
     runtime = StrategyRuntime(tape, {strategy_id: strategy}, allocation, params)
-    intents = runtime.run()
+    refusal: str | None = None
+    try:
+        intents = runtime.run()
+    except AllocationError as exc:
+        # The run spent past the desk budget the slice enforces: graded
+        # ineligible with the refusal named, never silently partial.
+        intents = []
+        refusal = f"allocation: {exc}"
     return EvaluationSummary(
         strategy_id=strategy_id,
         version_id=strategy_version_id(strategy_id, params or {}),
         intents=tuple(intents),
         size_cap_lamports=size_cap_lamports(budget),
         equity_lamports=equity,
+        refusal=refusal,
     )
 
 
@@ -353,6 +375,11 @@ class PaperSession:
         cash: int,
     ) -> tuple[int, int] | None:
         written = 0
+        if intent.size_lamports > cash:
+            # Cash sufficiency, fail closed: a buy the session cannot pay
+            # for is refused, so aggregate exposure can never exceed the
+            # paper equity no matter how the caller's slices were drawn.
+            return None
         units = intent.size_lamports * PRICE_SCALE // price
         if units <= 0:
             return None

@@ -84,11 +84,17 @@ def self_resources() -> ResourceUsage:
 def process_resources(pid: int) -> ResourceUsage | None:
     """A live process's usage from /proc, or None when it is gone."""
     try:
-        stat = Path(f"/proc/{pid}/stat").read_text().split()
+        text = Path(f"/proc/{pid}/stat").read_text()
     except OSError:
         return None
-    rss_bytes = int(stat[23]) * os.sysconf("SC_PAGE_SIZE")
-    cpu_seconds = (int(stat[13]) + int(stat[14])) / os.sysconf("SC_CLK_TCK")
+    # comm (field 2) may contain spaces/parens; everything after the
+    # closing paren is fields 3..: state=0, utime=11, stime=12, rss=21.
+    try:
+        fields = text[text.rfind(")") + 1 :].split()
+        rss_bytes = int(fields[21]) * os.sysconf("SC_PAGE_SIZE")
+        cpu_seconds = (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+    except (ValueError, IndexError):
+        return None
     return ResourceUsage(rss_bytes=rss_bytes, cpu_seconds=cpu_seconds, cgroup_memory_bytes=None)
 
 
@@ -165,6 +171,44 @@ class StatusSnapshot:
                 snapshot.state = RuntimeState(str(value))
             elif key in snapshot.__dataclass_fields__:
                 setattr(snapshot, key, value)
+        # Fail closed on a corrupt/hand-edited file: arbitrary JSON types
+        # propagated into typed fields must not reach callers.
+        int_fields = ("steps_done", "steps_total", "fills", "refusals", "ledger_events")
+        optional_int_fields = ("pid", "equity_lamports", "final_equity_lamports")
+        str_fields = (
+            "run_id",
+            "strategy_id",
+            "started_at",
+            "updated_at",
+            "finished_at",
+            "halted",
+            "stop_cause",
+            "failure_cause",
+            "detail",
+        )
+
+        def _is_int(value: Any) -> bool:
+            return isinstance(value, int) and not isinstance(value, bool)
+
+        for name in int_fields:
+            if not _is_int(getattr(snapshot, name)):
+                raise ValueError(f"status field {name!r} must be an integer")
+        for name in optional_int_fields:
+            value = getattr(snapshot, name)
+            if value is not None and not _is_int(value):
+                raise ValueError(f"status field {name!r} must be an integer or null")
+        for name in str_fields:
+            value = getattr(snapshot, name)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"status field {name!r} must be a string or null")
+        if not isinstance(snapshot.sources, list) or not all(
+            isinstance(item, dict) for item in snapshot.sources
+        ):
+            raise ValueError("status field 'sources' must be a list of objects")
+        for name in ("resources", "bounds"):
+            value = getattr(snapshot, name)
+            if value is not None and not isinstance(value, dict):
+                raise ValueError(f"status field {name!r} must be an object or null")
         return snapshot
 
 
@@ -184,7 +228,10 @@ def read_snapshot(path: Path) -> StatusSnapshot | None:
         return None
     if not isinstance(data, dict):
         return None
-    return StatusSnapshot.from_dict(data)
+    try:
+        return StatusSnapshot.from_dict(data)
+    except (ValueError, TypeError, AttributeError, OverflowError):
+        return None
 
 
 @dataclass(frozen=True)

@@ -54,7 +54,7 @@ from datetime import UTC, datetime
 from types import FrameType
 from typing import Any
 
-from pumpgrok.core.datasource import Freshness, Health
+from pumpgrok.core.datasource import Freshness, Health, HealthStatus
 from pumpgrok.core.errors import DataStale
 from pumpgrok.core.risk_budget import RiskBudget
 from pumpgrok.ledger.stop_state import halt_reason, kill_reason
@@ -144,6 +144,9 @@ async def _build(
     source: RecordedDataSource, max_age_s: float
 ) -> tuple[Health, Freshness | None, Tape]:
     health = await source.health()
+    if health.status is HealthStatus.DOWN:
+        detail = health.detail or f"{health.consecutive_failures} consecutive failures"
+        raise FeedPaused(source.name, f"source DOWN: {detail}")
     tape = await build_tape(source, max_age_s=max_age_s)
     return health, source.freshness(""), tape
 
@@ -176,27 +179,34 @@ def run_session(
         config.validate()
     except RuntimeConfigError as exc:
         return _fail(config, snap, f"configuration: {exc}", EXIT_CONFIG)
-    config.state_dir.mkdir(parents=True, exist_ok=True)
-    config.log_dir.mkdir(parents=True, exist_ok=True)
-    if state_dir_bytes(config.state_dir) > config.disk_max_bytes:
-        return _fail(
-            config,
-            snap,
-            "bound: state directory is already past its disk cap"
-            f" ({config.disk_max_bytes} bytes); refusing to add to it",
-            EXIT_CONFIG,
-        )
-    store = LedgerStore(config.ledger_path)
     try:
-        refused = _reconcile(config, store, snap)
-        if refused is not None:
-            return refused
-        prepared = _prepare_tape(config, snap)
-        if isinstance(prepared, RunOutcome):
-            return prepared
-        return _drive(config, store, snap, gate, prepared, sleep=sleep, monotonic=monotonic)
+        config.state_dir.mkdir(parents=True, exist_ok=True)
+        config.log_dir.mkdir(parents=True, exist_ok=True)
+        store = LedgerStore(config.ledger_path)
+    except Exception as exc:  # corrupt ledger, unwritable dir, etc. refuse fail-closed
+        return _fail(config, snap, f"setup: {exc}", EXIT_CONFIG)
+    try:
+        if state_dir_bytes(config.state_dir) > config.disk_max_bytes:
+            return _fail(
+                config,
+                snap,
+                "bound: state directory is already past its disk cap"
+                f" ({config.disk_max_bytes} bytes); refusing to add to it",
+                EXIT_CONFIG,
+            )
+        try:
+            refused = _reconcile(config, store, snap)
+            if refused is not None:
+                return refused
+            prepared = _prepare_tape(config, snap)
+            if isinstance(prepared, RunOutcome):
+                return prepared
+            return _drive(config, store, snap, gate, prepared, sleep=sleep, monotonic=monotonic)
+        except Exception as exc:  # store/write failures must not traceback with STARTING left
+            return _fail(config, snap, f"run failed: {exc}", EXIT_CONFIG)
     finally:
-        store.close()
+        with contextlib.suppress(Exception):
+            store.close()
 
 
 def _reconcile(

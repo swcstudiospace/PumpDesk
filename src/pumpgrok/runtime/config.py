@@ -18,6 +18,7 @@ default silently widened.
 
 from __future__ import annotations
 
+import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -82,6 +83,13 @@ class RuntimeConfig:
         """Refuse an unsafe configuration, naming the offending field."""
         if self.max_steps < 1:
             raise RuntimeConfigError(f"max_steps must be >= 1, got {self.max_steps}")
+        for name, value in (
+            ("max_seconds", self.max_seconds),
+            ("tick_interval_s", self.tick_interval_s),
+            ("max_age_s", self.max_age_s),
+        ):
+            if not math.isfinite(value):
+                raise RuntimeConfigError(f"{name} must be finite, got {value!r}")
         if self.max_seconds <= 0:
             raise RuntimeConfigError(f"max_seconds must be > 0, got {self.max_seconds}")
         if self.tick_interval_s < 0:

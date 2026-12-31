@@ -1,38 +1,105 @@
 {
-  "briefHash": "143b1b7f8ebf31a55f61d113b9d27709afbb71e51eb4e02ae43680ae87ff01e1",
+  "briefHash": "a8f106b8ff138e030945beff773b59cdb270eae00fc34810eaca95906d90971c",
   "verdict": {
-    "briefHash": "143b1b7f8ebf31a55f61d113b9d27709afbb71e51eb4e02ae43680ae87ff01e1",
+    "briefHash": "a8f106b8ff138e030945beff773b59cdb270eae00fc34810eaca95906d90971c",
     "repo": "swcstudiospace/PumpDesk",
-    "pr": 312,
-    "headSha": "6a0599305f3a84ba1d082e9d269ebed47d5f683f",
+    "pr": 314,
+    "headSha": "ffe158483fb04ecfc2852d642793a462e9693670",
     "round": 1,
     "score": {
-      "score": 4,
+      "score": 1,
       "rubricVersion": "v2",
       "openBlockers": 0,
-      "openMajors": 0,
+      "openMajors": 4,
       "openMinors": 0,
       "openNits": 0,
       "minorDeduction": 0,
-      "caps": [
-        "required stage(s) did not run (incumbent): capped at 4/5 until run or owner-waived"
-      ],
+      "caps": [],
       "missingStages": [
         "incumbent"
       ],
       "stagesComplete": false
     },
-    "findings": [],
+    "findings": [
+      {
+        "id": "F-1",
+        "repo": "swcstudiospace/PumpDesk",
+        "pr": 314,
+        "headSha": "ffe158483fb04ecfc2852d642793a462e9693670",
+        "kind": "correctness",
+        "severity": "major",
+        "provenance": "panel:ember",
+        "title": "src/pumpgrok/runtime/runner.py: _prepare_tape constructs RecordedDataSource(raw) outside the try and _build only catches FeedPaused/DataStale, so malformed tape fields or ledger/sqlite OSError (beyond",
+        "body": "src/pumpgrok/runtime/runner.py: _prepare_tape constructs RecordedDataSource(raw) outside the try and _build only catches FeedPaused/DataStale, so malformed tape fields or ledger/sqlite OSError (beyond LedgerInconsistent) escape run_session uncaught without _fail/FAILED status or log line, leaving the previous status.json on disk.",
+        "disposition": {
+          "status": "open",
+          "round": 1
+        },
+        "roundRaised": 1,
+        "rubricVersion": "v2"
+      },
+      {
+        "id": "F-2",
+        "repo": "swcstudiospace/PumpDesk",
+        "pr": 314,
+        "headSha": "ffe158483fb04ecfc2852d642793a462e9693670",
+        "kind": "correctness",
+        "severity": "major",
+        "provenance": "panel:ember",
+        "title": "src/pumpgrok/runtime/runner.py: write_snapshot in _drive/_finish is not best-effort (unlike _fail); an OSError there propagates out of PaperSession.run and skips _finish/_append_run_log, violating the",
+        "body": "src/pumpgrok/runtime/runner.py: write_snapshot in _drive/_finish is not best-effort (unlike _fail); an OSError there propagates out of PaperSession.run and skips _finish/_append_run_log, violating the documented 0/1/2 exit and single-writer status contract.",
+        "disposition": {
+          "status": "open",
+          "round": 1
+        },
+        "roundRaised": 1,
+        "rubricVersion": "v2"
+      },
+      {
+        "id": "F-3",
+        "repo": "swcstudiospace/PumpDesk",
+        "pr": 314,
+        "headSha": "ffe158483fb04ecfc2852d642793a462e9693670",
+        "kind": "correctness",
+        "severity": "major",
+        "provenance": "panel:ember",
+        "title": "src/pumpgrok/runtime/status.py: read_snapshot calls StatusSnapshot.from_dict outside its try; a corrupt/unknown state value raises ValueError uncaught, crashing `status` instead of degrading to None/n",
+        "body": "src/pumpgrok/runtime/status.py: read_snapshot calls StatusSnapshot.from_dict outside its try; a corrupt/unknown state value raises ValueError uncaught, crashing `status` instead of degrading to None/no-run.",
+        "disposition": {
+          "status": "open",
+          "round": 1
+        },
+        "roundRaised": 1,
+        "rubricVersion": "v2"
+      },
+      {
+        "id": "F-4",
+        "repo": "swcstudiospace/PumpDesk",
+        "pr": 314,
+        "headSha": "ffe158483fb04ecfc2852d642793a462e9693670",
+        "kind": "correctness",
+        "severity": "major",
+        "provenance": "panel:ember",
+        "title": "src/pumpgrok/runtime/runner.py: steps_done is off by one for stopped runs — on_step(index) sets steps_done=index before tick index, stop paths return before updating, and _finish only corrects the non",
+        "body": "src/pumpgrok/runtime/runner.py: steps_done is off by one for stopped runs — on_step(index) sets steps_done=index before tick index, stop paths return before updating, and _finish only corrects the non-stopped case, so the final STOPPED snapshot undercounts completed ticks by 1.",
+        "disposition": {
+          "status": "open",
+          "round": 1
+        },
+        "roundRaised": 1,
+        "rubricVersion": "v2"
+      }
+    ],
     "stageRuns": [
       {
         "stage": "kb-context",
         "status": "ran",
-        "detail": "2 parts across 3 files"
+        "detail": "5 parts across 15 files"
       },
       {
         "stage": "ember",
-        "status": "failed",
-        "detail": "ember review transport failed: muse completion failed (muse: workspace root: /home/runner/work/PumpDesk/PumpDesk (cwd default)\nmuse: warning: rules file at /home/runner/work/PumpDesk/PumpDesk/AGENTS.md exists, but the workspace is untrusted, so it is skipped for this session; restart with --trust-workspace to load project rules\nmuse: Skills: 26 loaded ·)"
+        "status": "ran",
+        "detail": "score 4 confidence 0.85"
       },
       {
         "stage": "claude",
@@ -52,7 +119,7 @@
       {
         "stage": "opengrep",
         "status": "ran",
-        "detail": "0 finding(s) from 0 match(es) on added lines (3 file(s) scanned, engine cache)"
+        "detail": "0 finding(s) from 0 match(es) on added lines (15 file(s) scanned, engine cache)"
       },
       {
         "stage": "ai-security",
@@ -61,8 +128,8 @@
       },
       {
         "stage": "adversary",
-        "status": "ran",
-        "detail": "0 refutation runs"
+        "status": "failed",
+        "detail": "adversary transport failed: muse completion failed (muse: workspace root: /home/runner/work/PumpDesk/PumpDesk (cwd default)\nmuse: warning: rules file at /home/runner/work/PumpDesk/PumpDesk/AGENTS.md exists, but the workspace is untrusted, so it is skipped for this session; restart with --trust-workspace to load project rules\nmuse: Skills: 26 loaded ·)"
       }
     ],
     "panelComplete": false,
@@ -161,33 +228,31 @@
         }
       ]
     },
-    "synthesisAt": 1798682555315,
-    "signature": "8b1365030e8b7d36aac028dc8b34771e25bdfa336b7868103618d35468e83ec8"
+    "synthesisAt": 1798690016599,
+    "signature": "2a260bbc0108d2e9fe52ebe21409c456454cda1fee1884e14672cc2795b09762"
   },
   "panelScore": {
-    "score": 4,
+    "score": 1,
     "rubricVersion": "v2",
     "openBlockers": 0,
-    "openMajors": 0,
+    "openMajors": 4,
     "openMinors": 0,
     "openNits": 0,
     "minorDeduction": 0,
-    "caps": [
-      "required stage(s) did not run (incumbent): capped at 4/5 until run or owner-waived"
-    ],
+    "caps": [],
     "missingStages": [
       "incumbent"
     ],
     "stagesComplete": false
   },
   "incumbentScore": {
-    "score": 1.5,
+    "score": 3,
     "rubricVersion": "v2",
     "openBlockers": 0,
-    "openMajors": 3,
-    "openMinors": 1,
+    "openMajors": 0,
+    "openMinors": 5,
     "openNits": 0,
-    "minorDeduction": 0.5,
+    "minorDeduction": 2,
     "caps": [],
     "missingStages": [],
     "stagesComplete": true
@@ -205,7 +270,7 @@
     {
       "stage": "opengrep",
       "status": "ran",
-      "detail": "0 finding(s) from 0 match(es) on added lines (3 file(s) scanned, engine pinned-download)"
+      "detail": "0 finding(s) from 0 match(es) on added lines (14 file(s) scanned, engine pinned-download)"
     },
     {
       "stage": "ai-security",
@@ -215,12 +280,18 @@
   ],
   "diff": {
     "agreed": [],
-    "panelOnly": [],
+    "panelOnly": [
+      "|correctness|src/pumpgrok/runtime/runner.py: _prepare_tape constructs RecordedDataSource(raw) outside the try and _build only catches",
+      "|correctness|src/pumpgrok/runtime/runner.py: steps_done is off by one for stopped runs — on_step(index) sets steps_done=index before ",
+      "|correctness|src/pumpgrok/runtime/runner.py: write_snapshot in _drive/_finish is not best-effort (unlike _fail); an OSError there pro",
+      "|correctness|src/pumpgrok/runtime/status.py: read_snapshot calls StatusSnapshot.from_dict outside its try; a corrupt/unknown state va"
+    ],
     "incumbentOnly": [
-      "src/pumpgrok/strategies/paper_session.py|correctness|A sell larger than the held position is silently clamped to the holding, but the FillRecorded row still reports filled_f",
-      "src/pumpgrok/strategies/paper_session.py|correctness|After the daily-loss halt is set and HaltSet appended, the outer tape loop is not terminated: runtime.step keeps being d",
-      "src/pumpgrok/strategies/paper_session.py|correctness|The idempotency key is constant within a session: _seq increments by 1 on every append and store.count() also increments",
-      "src/pumpgrok/strategies/paper_session.py|correctness|order_id for FillRecorded rows is also constant within a session (count()-( _seq+1) cancels the same way, and the same e"
+      "src/pumpgrok/runtime/config.py|correctness|from_env parses floats with float(raw) but validate only checks <=0/<0. float('nan') and float('inf') pass: max_seconds=",
+      "src/pumpgrok/runtime/runner.py|correctness|LedgerStore(config.ledger_path) and the initial mkdir/write_snapshot/setattr paths are outside any failure handling: a c",
+      "src/pumpgrok/runtime/runner.py|correctness|_prepare_tape awaits source.health() but never checks health.status itself; DOWN/stale refusal depends entirely on build",
+      "src/pumpgrok/runtime/status.py|correctness|process_resources naively splits /proc/<pid>/stat on whitespace. The comm field (field 2, in parentheses) can contain sp",
+      "src/pumpgrok/runtime/status.py|correctness|read_snapshot catches OSError/ValueError only around json.loads, but StatusSnapshot.from_dict (which does RuntimeState(s"
     ]
   },
   "perLens": [
@@ -233,9 +304,9 @@
     },
     {
       "lens": "ember",
-      "raised": 0,
+      "raised": 4,
       "matched": 0,
-      "precision": 1,
+      "precision": 0,
       "recall": 0
     },
     {
@@ -261,7 +332,7 @@
     }
   ],
   "spend": {
-    "runId": "ci-swcstudiospace/PumpDesk-312-6a0599305f3a",
+    "runId": "ci-swcstudiospace/PumpDesk-314-ffe158483fb0",
     "phase": "panel-shadow",
     "estimatedTokens": 96500
   }

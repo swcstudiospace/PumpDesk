@@ -1,10 +1,10 @@
 {
-  "briefHash": "81fe19a21c78fc5559ea4b0c1ca3428507998ec17a858de1be4922b2ab18382d",
+  "briefHash": "30cf863d07b7878a3387a9996502fa5977b48574b30a4865416040f6b0cd8bff",
   "verdict": {
-    "briefHash": "81fe19a21c78fc5559ea4b0c1ca3428507998ec17a858de1be4922b2ab18382d",
+    "briefHash": "30cf863d07b7878a3387a9996502fa5977b48574b30a4865416040f6b0cd8bff",
     "repo": "swcstudiospace/PumpDesk",
-    "pr": 319,
-    "headSha": "67af173263de0c377cfefa29745da0e6d8ec7706",
+    "pr": 314,
+    "headSha": "6512217c0dc55d58c0a489fc7eb8f38fc806da7c",
     "round": 1,
     "score": {
       "score": 4,
@@ -24,13 +24,13 @@
       {
         "id": "F-1",
         "repo": "swcstudiospace/PumpDesk",
-        "pr": 319,
-        "headSha": "67af173263de0c377cfefa29745da0e6d8ec7706",
+        "pr": 314,
+        "headSha": "6512217c0dc55d58c0a489fc7eb8f38fc806da7c",
         "kind": "correctness",
         "severity": "major",
         "provenance": "panel:ember",
-        "title": ".planning/STATE.md adds the 'Pumpgrok WEB3 upgrade — Wave 5 (2026-12-31)' section twice verbatim (duplicate header plus identical U5.1/U5.2/U5.3/dispositions/boundaries/next bullets), which appears to",
-        "body": ".planning/STATE.md adds the 'Pumpgrok WEB3 upgrade — Wave 5 (2026-12-31)' section twice verbatim (duplicate header plus identical U5.1/U5.2/U5.3/dispositions/boundaries/next bullets), which appears to be a copy-paste duplication; only one section should be present.",
+        "title": "src/pumpgrok/runtime/runner.py _drive/_finish: steps_done is off by one for stopped or halted runs — on_step(index) sets steps_done=index before tick index executes and stop paths return True before u",
+        "body": "src/pumpgrok/runtime/runner.py _drive/_finish: steps_done is off by one for stopped or halted runs — on_step(index) sets steps_done=index before tick index executes and stop paths return True before updating, while _finish only corrects steps_done to steps_total when not stopped and not halted, so the terminal STOPPED snapshot undercounts completed ticks by 1.",
         "disposition": {
           "status": "open",
           "round": 1
@@ -43,12 +43,12 @@
       {
         "stage": "kb-context",
         "status": "ran",
-        "detail": "2 parts across 2 files"
+        "detail": "6 parts across 16 files"
       },
       {
         "stage": "ember",
         "status": "ran",
-        "detail": "score 4 confidence 0.9"
+        "detail": "score 4 confidence 0.85"
       },
       {
         "stage": "claude",
@@ -68,7 +68,7 @@
       {
         "stage": "opengrep",
         "status": "ran",
-        "detail": "0 finding(s) from 0 match(es) on added lines (2 file(s) scanned, engine cache)"
+        "detail": "0 finding(s) from 0 match(es) on added lines (16 file(s) scanned, engine cache)"
       },
       {
         "stage": "ai-security",
@@ -177,8 +177,8 @@
         }
       ]
     },
-    "synthesisAt": 1798704681708,
-    "signature": "92a3b634e3cdf96db63182dba6ba4827757c3cf47e0167933d36b2376aa2a95f"
+    "synthesisAt": 1798690279722,
+    "signature": "7ecf5730d9901eedf5978539ab059ddb2a74260d94fd2a94a32cf17886f1c6d1"
   },
   "panelScore": {
     "score": 4,
@@ -219,7 +219,7 @@
     {
       "stage": "opengrep",
       "status": "ran",
-      "detail": "0 finding(s) from 0 match(es) on added lines (2 file(s) scanned, engine pinned-download)"
+      "detail": "0 finding(s) from 0 match(es) on added lines (15 file(s) scanned, engine pinned-download)"
     },
     {
       "stage": "ai-security",
@@ -230,10 +230,10 @@
   "diff": {
     "agreed": [],
     "panelOnly": [
-      "|correctness|.planning/STATE.md adds the 'Pumpgrok WEB3 upgrade — Wave 5 (2026-12-31)' section twice verbatim (duplicate header plus "
+      "|correctness|src/pumpgrok/runtime/runner.py _drive/_finish: steps_done is off by one for stopped or halted runs — on_step(index) sets"
     ],
     "incumbentOnly": [
-      ".planning/STATE.md|pattern-consistency|The Wave 5 section is appended twice verbatim in this diff (first at the earlier heading, again starting at this duplica"
+      "src/pumpgrok/runtime/runner.py|correctness|steps_done undercounts completed ticks by 1 on stopped (and halted) runs: on_step(index) returns True on gate/deadline/d"
     ]
   },
   "perLens": [
@@ -274,7 +274,7 @@
     }
   ],
   "spend": {
-    "runId": "ci-swcstudiospace/PumpDesk-319-67af173263de",
+    "runId": "ci-swcstudiospace/PumpDesk-314-6512217c0dc5",
     "phase": "panel-shadow",
     "estimatedTokens": 96500
   }

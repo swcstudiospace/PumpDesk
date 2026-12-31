@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from pumpgrok.core.risk_budget import RiskBudget
@@ -109,14 +111,32 @@ def test_operator_stop_drains_at_a_tick_boundary(tmp_path: Path) -> None:
     assert snapshot.stop_cause == "operator stop"
 
 
+class _FakeClock:
+    """The runner's injected Clock with scripted monotonic readings."""
+
+    def __init__(self, ticks: list[float]) -> None:
+        self._ticks = iter(ticks)
+
+    def now(self) -> float:
+        return 1_700_000_000.0
+
+    def monotonic(self) -> float:
+        return next(self._ticks, 100.0)
+
+    def utc_iso(self) -> str:
+        return "2023-11-14T22:13:20.000000Z"
+
+    async def sleep(self, seconds: float) -> None:
+        return None
+
+    @asynccontextmanager
+    async def timeout(self, seconds: float) -> AsyncIterator[None]:
+        yield
+
+
 def test_deadline_bound_stops_the_run(tmp_path: Path) -> None:
     config = _config(tmp_path, prices=BREAKOUT * 3, max_seconds=10.0)
-    ticks = iter([0.0, 0.0, 100.0])
-
-    def fake_monotonic() -> float:
-        return next(ticks, 100.0)
-
-    outcome = run_session(config, monotonic=fake_monotonic)
+    outcome = run_session(config, clock=_FakeClock([0.0, 0.0, 100.0]))
     assert outcome.result is not None
     assert outcome.result.stopped is True
     snapshot = read_snapshot(config.status_path)

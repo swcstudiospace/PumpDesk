@@ -47,10 +47,8 @@ import os
 import signal
 import sys
 import threading
-import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from types import FrameType
 from typing import Any
 
@@ -59,6 +57,7 @@ from pumpgrok.core.errors import DataStale
 from pumpgrok.core.risk_budget import RiskBudget
 from pumpgrok.ledger.stop_state import halt_reason, kill_reason
 from pumpgrok.ledger.store import LedgerInconsistent, LedgerStore
+from pumpgrok.replay.clock import Clock, WallClock
 from pumpgrok.runtime.config import RuntimeConfig, RuntimeConfigError
 from pumpgrok.runtime.status import (
     RuntimeState,
@@ -84,8 +83,8 @@ EXIT_LEDGER = 2
 _LOG_MAX_BYTES = 16 << 20
 
 
-def _now() -> str:
-    return datetime.now(UTC).isoformat()
+def _now(clock: Clock) -> str:
+    return clock.utc_iso()
 
 
 @dataclass(frozen=True)
@@ -114,12 +113,18 @@ class _StopGate:
             self.cause = cause
         self._event.set()
 
+    def wait(self, seconds: float) -> bool:
+        """Pace one tick; True when a stop landed during the wait."""
+        return self._event.wait(seconds)
 
-def _fail(config: RuntimeConfig, snap: StatusSnapshot, cause: str, exit_code: int) -> RunOutcome:
+
+def _fail(
+    config: RuntimeConfig, snap: StatusSnapshot, cause: str, exit_code: int, clock: Clock
+) -> RunOutcome:
     snap.state = RuntimeState.FAILED
     snap.failure_cause = cause
-    snap.finished_at = _now()
-    snap.updated_at = _now()
+    snap.finished_at = _now(clock)
+    snap.updated_at = _now(clock)
     snap.resources = self_resources().to_dict()
     # The refusal is returned regardless; the status write is best-effort.
     with contextlib.suppress(OSError):
@@ -155,18 +160,18 @@ def run_session(
     config: RuntimeConfig,
     *,
     stop_event: threading.Event | None = None,
-    sleep: Callable[[float], None] = time.sleep,
-    monotonic: Callable[[], float] = time.monotonic,
+    clock: Clock | None = None,
 ) -> RunOutcome:
     """Execute one bounded paper run under ``config`` (see module docstring)."""
+    clock = clock if clock is not None else WallClock()
     gate = _StopGate(stop_event if stop_event is not None else threading.Event())
     snap = StatusSnapshot(
         state=RuntimeState.STARTING,
-        run_id=f"run-{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{os.getpid()}",
+        run_id=f"run-{int(clock.now())}-{os.getpid()}",
         pid=os.getpid(),
         strategy_id=config.strategy_id,
-        started_at=_now(),
-        updated_at=_now(),
+        started_at=_now(clock),
+        updated_at=_now(clock),
         bounds={
             "memory_max_bytes": config.memory_max_bytes,
             "cpu_quota_percent": config.cpu_quota_percent,
@@ -178,15 +183,15 @@ def run_session(
     try:
         config.validate()
     except RuntimeConfigError as exc:
-        return _fail(config, snap, f"configuration: {exc}", EXIT_CONFIG)
+        return _fail(config, snap, f"configuration: {exc}", EXIT_CONFIG, clock)
     try:
         config.state_dir.mkdir(parents=True, exist_ok=True)
         config.log_dir.mkdir(parents=True, exist_ok=True)
         store = LedgerStore(config.ledger_path)
     except Exception as exc:  # corrupt ledger, unwritable dir, etc. refuse fail-closed
-        return _fail(config, snap, f"setup: {exc}", EXIT_CONFIG)
+        return _fail(config, snap, f"setup: {exc}", EXIT_CONFIG, clock)
     try:
-        return _run_stages(config, store, snap, gate, sleep=sleep, monotonic=monotonic)
+        return _run_stages(config, store, snap, gate, clock)
     finally:
         with contextlib.suppress(Exception):
             store.close()
@@ -197,9 +202,7 @@ def _run_stages(
     store: LedgerStore,
     snap: StatusSnapshot,
     gate: _StopGate,
-    *,
-    sleep: Callable[[float], None],
-    monotonic: Callable[[], float],
+    clock: Clock,
 ) -> RunOutcome:
     """Disk bound first, then reconcile, tape build and the drive itself."""
     if state_dir_bytes(config.state_dir) > config.disk_max_bytes:
@@ -209,27 +212,28 @@ def _run_stages(
             "bound: state directory is already past its disk cap"
             f" ({config.disk_max_bytes} bytes); refusing to add to it",
             EXIT_CONFIG,
+            clock,
         )
     try:
-        refused = _reconcile(config, store, snap)
+        refused = _reconcile(config, store, snap, clock)
         if refused is not None:
             return refused
-        prepared = _prepare_tape(config, snap)
+        prepared = _prepare_tape(config, snap, clock)
         if isinstance(prepared, RunOutcome):
             return prepared
-        return _drive(config, store, snap, gate, prepared, sleep=sleep, monotonic=monotonic)
+        return _drive(config, store, snap, gate, prepared, clock=clock)
     except Exception as exc:  # store/write failures must not traceback with STARTING left
-        return _fail(config, snap, f"run failed: {exc}", EXIT_CONFIG)
+        return _fail(config, snap, f"run failed: {exc}", EXIT_CONFIG, clock)
 
 
 def _reconcile(
-    config: RuntimeConfig, store: LedgerStore, snap: StatusSnapshot
+    config: RuntimeConfig, store: LedgerStore, snap: StatusSnapshot, clock: Clock
 ) -> RunOutcome | None:
     """Ledger-first restart reconcile: verify before anything resumes."""
     try:
         store.verify()
     except LedgerInconsistent as exc:
-        return _fail(config, snap, f"ledger reconcile failed: {exc}", EXIT_LEDGER)
+        return _fail(config, snap, f"ledger reconcile failed: {exc}", EXIT_LEDGER, clock)
     snap.ledger_events = store.count()
     held = halt_reason(store.read(limit=None)) or kill_reason(store.read(limit=None))
     if held is not None:
@@ -237,7 +241,7 @@ def _reconcile(
     return None
 
 
-def _prepare_tape(config: RuntimeConfig, snap: StatusSnapshot) -> Tape | RunOutcome:
+def _prepare_tape(config: RuntimeConfig, snap: StatusSnapshot, clock: Clock) -> Tape | RunOutcome:
     """Build the run's tape through the frozen protocol, health-gated."""
     if config.tape_records_path is None:
         return _fail(
@@ -245,18 +249,21 @@ def _prepare_tape(config: RuntimeConfig, snap: StatusSnapshot) -> Tape | RunOutc
             snap,
             "no tape records configured (PUMPGROK_RUNTIME__TAPE_RECORDS)",
             EXIT_CONFIG,
+            clock,
         )
     try:
         raw = json.loads(config.tape_records_path.read_text())
     except (OSError, ValueError) as exc:
-        return _fail(config, snap, f"tape records unreadable: {exc}", EXIT_CONFIG)
+        return _fail(config, snap, f"tape records unreadable: {exc}", EXIT_CONFIG, clock)
     if not isinstance(raw, list) or not all(isinstance(record, dict) for record in raw):
-        return _fail(config, snap, "tape records must be a JSON list of tick records", EXIT_CONFIG)
+        return _fail(
+            config, snap, "tape records must be a JSON list of tick records", EXIT_CONFIG, clock
+        )
     source = RecordedDataSource(raw)
     try:
         health, freshness, tape = asyncio.run(_build(source, config.max_age_s))
     except (FeedPaused, DataStale) as exc:
-        return _fail(config, snap, f"tape build refused: {exc}", EXIT_CONFIG)
+        return _fail(config, snap, f"tape build refused: {exc}", EXIT_CONFIG, clock)
     snap.sources = [
         {
             "name": source.name,
@@ -276,8 +283,7 @@ def _drive(
     gate: _StopGate,
     tape: Tape,
     *,
-    sleep: Callable[[float], None],
-    monotonic: Callable[[], float],
+    clock: Clock,
 ) -> RunOutcome:
     """The bounded paper session itself, under the coded risk parameters."""
     budget = RiskBudget()
@@ -285,16 +291,16 @@ def _drive(
     try:
         strategy = resolve_factory(config.strategy_id)(config.params_dict())
     except Exception as exc:  # a registered id that cannot be built is a config fact
-        return _fail(config, snap, f"strategy construction failed: {exc}", EXIT_CONFIG)
+        return _fail(config, snap, f"strategy construction failed: {exc}", EXIT_CONFIG, clock)
     allocation = Allocation(
         desk_budget_lamports=budget.paper_equity_lamports,
         slices_lamports={config.strategy_id: budget.paper_equity_lamports},
     )
     session = PaperSession(store=store, budget=budget)
     snap.state = RuntimeState.RUNNING
-    snap.updated_at = _now()
+    snap.updated_at = _now(clock)
     write_snapshot(config.status_path, snap)
-    deadline = monotonic() + config.max_seconds
+    deadline = clock.monotonic() + config.max_seconds
 
     last_index: int | None = None
 
@@ -306,7 +312,7 @@ def _drive(
         snap.steps_done = index
         if gate.requested:
             return True
-        if monotonic() >= deadline:
+        if clock.monotonic() >= deadline:
             gate.request("bound: max_seconds exceeded")
             return True
         if (
@@ -318,11 +324,9 @@ def _drive(
             return True
         snap.steps_done = index
         snap.resources = self_resources().to_dict()
-        snap.updated_at = _now()
+        snap.updated_at = _now(clock)
         write_snapshot(config.status_path, snap)
-        if config.tick_interval_s > 0:
-            sleep(config.tick_interval_s)
-        return False
+        return config.tick_interval_s > 0 and gate.wait(config.tick_interval_s)
 
     result = session.run(tape, {config.strategy_id: strategy}, allocation, on_step=on_step)
     if result.halted is not None and last_index is not None and not result.stopped:
@@ -331,7 +335,7 @@ def _drive(
         # before the session drove any tick (``last_index is None``)
         # leaves the count at zero.
         snap.steps_done = last_index + 1
-    return _finish(config, store, snap, gate, steps_total=len(tape.ticks), result=result)
+    return _finish(config, store, snap, gate, clock, steps_total=len(tape.ticks), result=result)
 
 
 def _finish(
@@ -339,6 +343,7 @@ def _finish(
     store: LedgerStore,
     snap: StatusSnapshot,
     gate: _StopGate,
+    clock: Clock,
     *,
     steps_total: int,
     result: SessionResult,
@@ -358,8 +363,8 @@ def _finish(
     if held_after is not None:
         snap.halted = held_after
     snap.state = RuntimeState.STOPPED
-    snap.finished_at = _now()
-    snap.updated_at = _now()
+    snap.finished_at = _now(clock)
+    snap.updated_at = _now(clock)
     snap.resources = self_resources().to_dict()
     write_snapshot(config.status_path, snap)
     _append_run_log(config, snap)

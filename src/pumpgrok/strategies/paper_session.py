@@ -39,7 +39,7 @@ moves funds. Money is integer lamports; prices are the tape's scaled spot
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -217,7 +217,6 @@ class PaperSession:
 
     store: LedgerStore
     budget: RiskBudget
-    _seq: int = field(default=0, init=False)
 
     def __post_init__(self) -> None:
         require_exemption_free_budget(self.budget)
@@ -227,12 +226,13 @@ class PaperSession:
 
     # -- ledger plumbing -------------------------------------------------
     def _append(self, ts: float, type_: str, payload: dict[str, Any]) -> None:
-        self._seq += 1
+        # The ledger position the row is about to occupy: unique per row
+        # across sessions too, so dedup keyed on it never collapses rows.
         self.store.append(
             ts_utc=datetime.fromtimestamp(ts, UTC).isoformat(),
             source="paper",
             correlation_id="strategy-paper-session",
-            idempotency_key=f"w3-paper-session-{self.store.count()}-{self._seq}",
+            idempotency_key=f"w3-paper-session-{self.store.count() + 1}",
             type=type_,
             payload=payload,
         )
@@ -322,6 +322,7 @@ class PaperSession:
                     },
                 )
                 events_written += 1
+                break
 
         final_equity = cash + sum(
             position.units * last_price.get(mint, 0) // PRICE_SCALE
@@ -388,7 +389,7 @@ class PaperSession:
             "FillRecorded",
             {
                 "source": "paper",
-                "order_id": f"w3-fill-{self.store.count()}-{self._seq + 1}",
+                "order_id": f"w3-fill-{self.store.count() + 1}",
                 "decision_id": f"w3-{intent.strategy_id}",
                 "side": "buy",
                 "mint": intent.mint,
@@ -431,7 +432,10 @@ class PaperSession:
         written = 0
         if position.units <= 0:
             return None
-        units = min(position.units, intent.size_lamports * PRICE_SCALE // price)
+        requested_units = intent.size_lamports * PRICE_SCALE // price
+        if requested_units <= 0:
+            return None
+        units = min(position.units, requested_units)
         if units <= 0:
             return None
         proceeds = units * price // PRICE_SCALE
@@ -441,13 +445,13 @@ class PaperSession:
             "FillRecorded",
             {
                 "source": "paper",
-                "order_id": f"w3-fill-{self.store.count()}-{self._seq + 1}",
+                "order_id": f"w3-fill-{self.store.count() + 1}",
                 "decision_id": f"w3-{intent.strategy_id}",
                 "side": "sell",
                 "mint": intent.mint,
                 "filled_lamports": proceeds,
                 "filled_units": units,
-                "filled_fraction": Decimal("1"),
+                "filled_fraction": Decimal(units) / Decimal(requested_units),
                 "price_avg": price_avg,
                 "cash_delta_lamports": proceeds,
             },

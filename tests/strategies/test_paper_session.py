@@ -335,6 +335,133 @@ def test_evaluation_grades_aggregate_over_budget_run_ineligible() -> None:
     assert not summary.evidence().eligible
 
 
+def test_session_writes_unique_idempotency_keys_and_order_ids(tmp_path: Path) -> None:
+    session, store = _session(tmp_path)
+    stub = _StubStrategy(200_000_000)
+    allocation = Allocation(
+        desk_budget_lamports=session.budget.paper_equity_lamports,
+        slices_lamports={"momentum_breakout": session.budget.paper_equity_lamports},
+    )
+    result = session.run(_many_mint_tape(3), {"momentum_breakout": stub}, allocation)
+    assert result.fills == 3
+    rows = store.read(limit=None)
+    keys = [row["idempotency_key"] for row in rows]
+    assert len(keys) == len(set(keys))
+    fills = [row for row in rows if row["type"] == "FillRecorded"]
+    order_ids = [row["payload"]["order_id"] for row in fills]
+    assert len(order_ids) == len(set(order_ids)) == 3
+    assert store.verify()
+
+
+def test_clamped_sell_records_partial_fraction(tmp_path: Path) -> None:
+    session, store = _session(tmp_path)
+
+    class _BuyThenOversell:
+        id = "momentum_breakout"
+
+        def __init__(self) -> None:
+            self._step = 0
+
+        def on_tick(self, tick) -> None:
+            pass
+
+        def decide(self, context):
+            self._step += 1
+            last = context.tape[-1]
+            if self._step == 1:
+                return Intent(
+                    strategy_id=self.id,
+                    side="buy",
+                    mint=last.mint,
+                    size_lamports=100_000_000,
+                    reason="stub",
+                )
+            if self._step == 2:
+                return Intent(
+                    strategy_id=self.id,
+                    side="sell",
+                    mint=last.mint,
+                    size_lamports=200_000_000,
+                    reason="stub",
+                )
+            return None
+
+    allocation = Allocation(
+        desk_budget_lamports=session.budget.paper_equity_lamports,
+        slices_lamports={"momentum_breakout": session.budget.paper_equity_lamports},
+    )
+    ticks = [
+        Tick(
+            ts=1_700_000_000.0 + 60.0 * index,
+            mint=MINT,
+            price_lamports=100 * SCALE,
+            buyers=5,
+            buy_lamports=10,
+            sell_lamports=1,
+        )
+        for index in range(2)
+    ]
+    result = session.run(Tape.from_ticks(ticks), {"momentum_breakout": _BuyThenOversell()}, allocation)
+    assert result.fills == 2
+    sells = [
+        row
+        for row in store.read(limit=None)
+        if row["type"] == "FillRecorded" and row["payload"]["side"] == "sell"
+    ]
+    assert len(sells) == 1
+    assert Decimal(str(sells[0]["payload"]["filled_fraction"])) == Decimal("0.5")
+
+
+def test_session_stops_stepping_at_halt(tmp_path: Path) -> None:
+    session, store = _session(tmp_path)
+    cap = 200_000_000
+    inner = MomentumBreakoutStrategy({"breakout_bps": 1000, "size_lamports": cap})
+
+    class _Counting:
+        id = "momentum_breakout"
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def on_tick(self, tick) -> None:
+            inner.on_tick(tick)
+
+        def decide(self, context):
+            self.calls += 1
+            return inner.decide(context)
+
+    counting = _Counting()
+    mints = [
+        "MintA1111111111111111111111111111111111111",
+        "MintB1111111111111111111111111111111111111",
+        "MintC1111111111111111111111111111111111111",
+    ]
+    ticks: list[Tick] = []
+    ts = 1_700_000_000.0
+    for price in (100 * SCALE, 120 * SCALE, 6 * SCALE, 100 * SCALE):
+        for mint in mints:
+            ticks.append(
+                Tick(
+                    ts=ts,
+                    mint=mint,
+                    price_lamports=price,
+                    buyers=5,
+                    buy_lamports=10,
+                    sell_lamports=1,
+                )
+            )
+            ts += 60.0
+    allocation = Allocation(
+        desk_budget_lamports=session.budget.paper_equity_lamports,
+        slices_lamports={"momentum_breakout": session.budget.paper_equity_lamports},
+    )
+    result = session.run(Tape.from_ticks(ticks), {"momentum_breakout": counting}, allocation)
+    assert result.halted == "daily_loss"
+    assert counting.calls == 9  # halt lands on the 9th tick; the rest is not driven
+    day_start = session.budget.paper_equity_lamports
+    assert result.final_equity_lamports <= day_start - day_start // 20
+
+
 def test_session_refuses_when_kill_switch_already_set(tmp_path: Path) -> None:
     session, store = _session(tmp_path)
     store.append(

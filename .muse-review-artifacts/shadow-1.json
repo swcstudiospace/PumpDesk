@@ -1,10 +1,10 @@
 {
-  "briefHash": "5a89bc6d25c656508559dc7703025784c35029538bfcb246e38041ce68ef7d87",
+  "briefHash": "143b1b7f8ebf31a55f61d113b9d27709afbb71e51eb4e02ae43680ae87ff01e1",
   "verdict": {
-    "briefHash": "5a89bc6d25c656508559dc7703025784c35029538bfcb246e38041ce68ef7d87",
+    "briefHash": "143b1b7f8ebf31a55f61d113b9d27709afbb71e51eb4e02ae43680ae87ff01e1",
     "repo": "swcstudiospace/PumpDesk",
-    "pr": 250,
-    "headSha": "d83b1c2301d49dce81068a1fbb13945dfa253b66",
+    "pr": 312,
+    "headSha": "6a0599305f3a84ba1d082e9d269ebed47d5f683f",
     "round": 1,
     "score": {
       "score": 4,
@@ -27,12 +27,12 @@
       {
         "stage": "kb-context",
         "status": "ran",
-        "detail": "6 parts across 32 files"
+        "detail": "2 parts across 3 files"
       },
       {
         "stage": "ember",
-        "status": "ran",
-        "detail": "score 5 confidence 0.95"
+        "status": "failed",
+        "detail": "ember review transport failed: muse completion failed (muse: workspace root: /home/runner/work/PumpDesk/PumpDesk (cwd default)\nmuse: warning: rules file at /home/runner/work/PumpDesk/PumpDesk/AGENTS.md exists, but the workspace is untrusted, so it is skipped for this session; restart with --trust-workspace to load project rules\nmuse: Skills: 26 loaded ·)"
       },
       {
         "stage": "claude",
@@ -52,7 +52,7 @@
       {
         "stage": "opengrep",
         "status": "ran",
-        "detail": "0 finding(s) from 0 match(es) on added lines (32 file(s) scanned, engine cache)"
+        "detail": "0 finding(s) from 0 match(es) on added lines (3 file(s) scanned, engine cache)"
       },
       {
         "stage": "ai-security",
@@ -161,8 +161,8 @@
         }
       ]
     },
-    "synthesisAt": 1797887140579,
-    "signature": "888c194fd84cadaa08e5316bd8fe5d17783def23860cb0b9de17747b75bc12b0"
+    "synthesisAt": 1798682555315,
+    "signature": "8b1365030e8b7d36aac028dc8b34771e25bdfa336b7868103618d35468e83ec8"
   },
   "panelScore": {
     "score": 4,
@@ -181,10 +181,10 @@
     "stagesComplete": false
   },
   "incumbentScore": {
-    "score": 4.5,
+    "score": 1.5,
     "rubricVersion": "v2",
     "openBlockers": 0,
-    "openMajors": 0,
+    "openMajors": 3,
     "openMinors": 1,
     "openNits": 0,
     "minorDeduction": 0.5,
@@ -205,7 +205,7 @@
     {
       "stage": "opengrep",
       "status": "ran",
-      "detail": "0 finding(s) from 0 match(es) on added lines (32 file(s) scanned, engine pinned-download)"
+      "detail": "0 finding(s) from 0 match(es) on added lines (3 file(s) scanned, engine pinned-download)"
     },
     {
       "stage": "ai-security",
@@ -217,7 +217,10 @@
     "agreed": [],
     "panelOnly": [],
     "incumbentOnly": [
-      "docs/SAFETY_INVARIANTS.md|correctness|INV-S-09 still claims the approval grammar `approve <ticket> <mint> <size> <slippage>` equals `rules/pumpgrok-team.mdc:3"
+      "src/pumpgrok/strategies/paper_session.py|correctness|A sell larger than the held position is silently clamped to the holding, but the FillRecorded row still reports filled_f",
+      "src/pumpgrok/strategies/paper_session.py|correctness|After the daily-loss halt is set and HaltSet appended, the outer tape loop is not terminated: runtime.step keeps being d",
+      "src/pumpgrok/strategies/paper_session.py|correctness|The idempotency key is constant within a session: _seq increments by 1 on every append and store.count() also increments",
+      "src/pumpgrok/strategies/paper_session.py|correctness|order_id for FillRecorded rows is also constant within a session (count()-( _seq+1) cancels the same way, and the same e"
     ]
   },
   "perLens": [
@@ -258,7 +261,7 @@
     }
   ],
   "spend": {
-    "runId": "ci-swcstudiospace/PumpDesk-250-d83b1c2301d4",
+    "runId": "ci-swcstudiospace/PumpDesk-312-6a0599305f3a",
     "phase": "panel-shadow",
     "estimatedTokens": 96500
   }

@@ -35,6 +35,11 @@ sees the halt exactly as if the engine had set it.
 This module never imports ``pumpgrok.execution.live`` and never signs or
 moves funds. Money is integer lamports; prices are the tape's scaled spot
 (``PRICE_SCALE`` lamports per base unit, as the tape contract states).
+The scale constant comes from ``engine.models`` — the same canonical
+``10**9`` the execution layer's curve math defines — because strategy
+modules never import the execution layer (T-15-15: the router is the
+only path from strategy intents to order placement, and this session
+executes on the ledger, not through the router's place machinery).
 """
 
 from __future__ import annotations
@@ -45,7 +50,7 @@ from decimal import Decimal
 from typing import Any
 
 from pumpgrok.core.risk_budget import RiskBudget
-from pumpgrok.execution.curve_math import PRICE_SCALE
+from pumpgrok.engine.models import PRICE_SCALE
 from pumpgrok.ledger.stop_state import halt_reason, kill_reason
 from pumpgrok.ledger.store import LedgerStore
 from pumpgrok.promotion.evaluator import EvidenceView
@@ -124,6 +129,7 @@ class EvaluationSummary:
         """
         return (
             self.refusal is None
+            and len(self.intents) > 0
             and self.max_size_lamports <= self.size_cap_lamports
             and self.total_size_lamports <= self.equity_lamports
         )
@@ -192,6 +198,7 @@ class SessionResult:
     refusals: tuple[str, ...]
     final_equity_lamports: int
     events_written: int
+    stale_marks: int = 0
 
 
 @dataclass
@@ -268,13 +275,15 @@ class PaperSession:
         cash = self._day_start_equity
         positions: dict[str, _Position] = {}
         last_price: dict[str, int] = {}
+        last_seen: dict[str, int] = {}
         fills = 0
         events_written = 0
         refusals: list[str] = []
         halted: str | None = None
 
-        for tick in tape.ticks:
+        for tick_index, tick in enumerate(tape.ticks):
             last_price[tick.mint] = tick.price_lamports
+            last_seen[tick.mint] = tick_index
             try:
                 step_intents = runtime.step(tick)
             except AllocationError as exc:
@@ -286,9 +295,9 @@ class PaperSession:
             for intent in step_intents:
                 if halted is not None:
                     break
-                outcome = self._execute(intent, tick, positions, last_price, cash)
+                outcome = self._execute(intent, tick, positions, cash)
                 if outcome is None:
-                    refusals.append(f"{intent.side} {intent.mint}: refused (no price or size)")
+                    refusals.append(f"{intent.side} {intent.mint}: refused at execution")
                     continue
                 cash, written = outcome
                 fills += 1
@@ -329,12 +338,19 @@ class PaperSession:
             for mint, position in positions.items()
             if position.units > 0
         )
+        final_index = len(tape.ticks) - 1
+        stale_marks = sum(
+            1
+            for mint, position in positions.items()
+            if position.units > 0 and last_seen.get(mint, -1) < final_index
+        )
         return SessionResult(
             halted=halted,
             fills=fills,
             refusals=tuple(refusals),
             final_equity_lamports=final_equity,
             events_written=events_written,
+            stale_marks=stale_marks,
         )
 
     def _execute(
@@ -342,7 +358,6 @@ class PaperSession:
         intent: Intent,
         tick: Tick,
         positions: dict[str, _Position],
-        last_price: dict[str, int],
         cash: int,
     ) -> tuple[int, int] | None:
         """Execute one intent as a paper fill; returns (new cash, events) or None.
@@ -352,7 +367,13 @@ class PaperSession:
         """
         if intent.size_lamports <= 0 or intent.size_lamports > self._cap:
             return None
-        price = last_price.get(intent.mint, 0)
+        if intent.mint != tick.mint:
+            # Fills happen at the price of the tick that produced the
+            # intent, for that tick's own mint. An intent for a mint the
+            # current tick does not quote would fill at a stale price;
+            # it is refused, never priced from the last-price map.
+            return None
+        price = tick.price_lamports
         if price <= 0:
             return None
         price_avg = Decimal(price) / Decimal(PRICE_SCALE)

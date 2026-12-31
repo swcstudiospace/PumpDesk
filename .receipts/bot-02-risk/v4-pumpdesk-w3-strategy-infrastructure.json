@@ -22,11 +22,19 @@
   {
    "claim": "PR #305 follow-up disposition: its waiver-noted gates and Gitleaks (secrets) failures do not reproduce on main \u2014 post-merge push runs at 7f8b7d43 show Quality Gates and Security PR Gate SUCCESS with #305's content included. This lane established the gates failure modes for its own PRs instead (non-seat branch name; a chief-owned file on the risk branch; a missing G-2 receipt) and fixed each in turn.",
    "evidence_command_index": 1
+  },
+  {
+   "claim": "Review round 2 (PR #312): F-2 fixed \u2014 build_tape refuses an empty-but-fresh fetch with DataStale at the bridge, and EvaluationSummary.within_cap requires at least one intent, so an empty run can no longer grade eligible. F-3 fixed \u2014 PaperSession fills execute only at the producing tick's own price for that tick's mint (cross-mint/stale-price fills refused); positions in mints not quoted on the final tick are counted as stale_marks on the session result instead of being silently carried. F-1 (freshness is a consistency check, not a truth oracle for a compromised source) dispositioned on the PR with rationale: price truth is the adapter layer's contract under the frozen protocol; this path is paper-only and the ledger it writes is the paper ledger.",
+   "evidence_command_index": 0
+  },
+  {
+   "claim": "CI check round 1 failure fixed at its cause: strategies modules never import the execution layer (T-15-15 static guard, tests/desk/test_intent_router.py) \u2014 the PRICE_SCALE import now comes from engine.models, the identical canonical 10**9, with the reason recorded in the module docstring.",
+   "evidence_command_index": 0
   }
  ],
  "commands": [
   {
-   "cmd": "uv run pytest tests/strategies/test_paper_session.py -q (17 tests: bridge gates incl. freshness cross-checks, exemption refusal, cap + aggregate grading, ledgered fills with store.verify(), cash-sufficiency bound, halt trip + latch + stop-stepping, oversell bound, pre-set kill refusal)",
+   "cmd": "uv run pytest tests/strategies/test_paper_session.py tests/desk/test_intent_router.py tests/safety -q (20 test functions in the session file: bridge gates incl. freshness cross-checks and empty-fetch refusal, exemption refusal, cap + aggregate grading incl. empty-run ineligibility, ledgered fills with store.verify(), cash-sufficiency bound, cross-mint stale-price refusal, halt trip + latch + stop-stepping, oversell bound, pre-set kill refusal)",
    "exit_code": 0,
    "note": "All 17 pass on the PR head; neighbouring trees (tests/strategies, tests/execution, tests/core) also green."
   },

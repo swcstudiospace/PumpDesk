@@ -18,8 +18,9 @@ source's own health contract —
   the build — a source cannot advertise itself fresh while serving
   records its own claim contradicts;
 * a source with nothing to serve raises the protocol's
-  :class:`~pumpgrok.core.errors.DataStale` itself; the bridge never papers
-  over an empty fetch with fabricated ticks.
+  :class:`~pumpgrok.core.errors.DataStale` itself, and a fetch that
+  returns successfully but empty is refused the same way at the bridge:
+  an empty tape is not a tape, and an empty run is not evidence.
 
 Fetch results are tick records: mappings carrying the tape's own fields
 (``ts``, ``mint``, ``price_lamports`` and the optional flow fields). The
@@ -151,6 +152,8 @@ async def build_tape(source: DataSource, *, max_age_s: float) -> Tape:
         detail = health.detail or f"{health.consecutive_failures} consecutive failures"
         raise FeedPaused(source.name, f"source DOWN: {detail}")
     values, freshness = await source.fetch({}, max_age_s=max_age_s)
+    if not values:
+        raise DataStale(f"source {source.name!r} served an empty fetch")
     if freshness.stale:
         raise FeedPaused(
             source.name,

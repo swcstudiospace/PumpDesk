@@ -597,6 +597,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pd-eval"
+version = "0.1.0"
+dependencies = [
+ "pd-engine",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "pd-feed"
 version = "0.1.0"
 dependencies = [

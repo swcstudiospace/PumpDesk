@@ -120,7 +120,9 @@ defmodule PdFleet.Engine.Stub do
       true ->
         per_trade = div(equity * @max_trade_fraction_num, @fraction_den)
         per_token = div(equity * @max_token_fraction_num, @fraction_den)
-        room = max(per_token - facts["mint_exposure_lamports"], 0) # pragma: allowlist secret (exposure is a ledger field name, not a credential)
+        # pragma: allowlist secret
+        exposure = Map.get(facts, "mint_exposure_lamports", 0)
+        room = max(per_token - exposure, 0)
         size = min(per_trade, room)
 
         if size <= 0 do

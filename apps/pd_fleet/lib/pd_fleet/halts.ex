@@ -47,7 +47,7 @@ defmodule PdFleet.Halts do
     %{
       "kill_latched" => PdFleet.KillSwitch.latched?(),
       "halt_active" => human_halt_active?(events) or daily_loss_halt_active?(events, now),
-      "halt_reason" => nil,
+      "halt_reason" => "",
       "cleared_today" => false,
       "day_start_equity_lamports" => Map.get(opts, :day_start_equity_lamports, equity),
       "peak_equity_lamports" => Map.get(opts, :peak_equity_lamports, equity),

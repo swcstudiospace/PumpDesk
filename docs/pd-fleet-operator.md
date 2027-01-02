@@ -45,12 +45,7 @@ Restart=no
 Note the absence of an `[Install]` section: the unit is never
 enabled, only started by hand.
 
-Set `config :pd_fleet, :ledger_path` to a JSON-lines path to make
-the ledger fold (and the kill-switch latch folded from it) survive
-application and node restarts. Set `:engine_command` to the
-pd-engine binary path to drive the real line-protocol engine; the
-default configuration uses the in-process stub adapter that mirrors
-the protocol replies for tests.
+Set the engine_command config key to the pd-engine binary path to drive the real line-protocol engine: when a command is configured the engine adapter defaults to PdFleet.Engine.Port (an explicit engine_adapter setting still wins). With no command configured, the default is the in-process stub adapter that mirrors the protocol replies for tests. Note (W5): before the U5.1 fix, PdFleet.Halts.inputs/2 sent halt_reason as nil, which the stub tolerated but the real engine rejects with invalid_params, so every bot reconciled inert under the Port adapter; the inputs now carry an empty string, covered by a regression test in kill_switch_test.exs.
 
 ## Supervision and reconcile-before-action
 

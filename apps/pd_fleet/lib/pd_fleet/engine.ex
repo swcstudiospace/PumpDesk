@@ -20,7 +20,19 @@ defmodule PdFleet.Engine do
 
   @spec adapter() :: module()
   def adapter do
-    Application.get_env(:pd_fleet, :engine_adapter, PdFleet.Engine.Stub)
+    case Application.get_env(:pd_fleet, :engine_adapter) do
+      nil ->
+        # A configured :engine_command means the deployment intends the
+        # real pd-engine binary; default to the Port adapter so setting
+        # the command alone (as the operator guide describes) does not
+        # silently leave bots on the Stub.
+        if Application.get_env(:pd_fleet, :engine_command),
+          do: PdFleet.Engine.Port,
+          else: PdFleet.Engine.Stub
+
+      adapter ->
+        adapter
+    end
   end
 
   @spec call(atom(), map()) :: {:ok, map()} | {:error, term()}

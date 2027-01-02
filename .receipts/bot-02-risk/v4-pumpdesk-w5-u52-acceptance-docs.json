@@ -1,0 +1,28 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite, Wave 5 continuation of the 2027-01-02 commission)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u5.2-acceptance-docs",
+  "claims": [
+    {
+      "claim": "docs/pd-acceptance.md carries the PRD acceptance table for all five waves (criterion, artefact, result) sourced from the W2-W4 landing records, the merged PRs, and the W5 supervised paper run results.json, with unmet and partial rows stated plainly (R-7 second real dataset, cross-language promotion differential harness, Port-adapter row partial pending PR 336 merge, 16 percent APY not measured).",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "The same document re-issues the W1 sufficiency verdict as SUFFICIENT WITH GAPS against observed W2-W5 evidence, naming which gaps closed (Rattle Bazel entry gate, recorder, Port adapter on the fixed tree) and which remain (window-2 ledger, pump.fun REST stub, differential harness, W5 PR merges outstanding).",
+      "evidence_command_index": 0
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "test -s docs/pd-acceptance.md && grep -c MET docs/pd-acceptance.md",
+      "exit_code": 0,
+      "note": "Acceptance document present and populated; counts verified at commit time."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W5 U5.2: PRD acceptance table and re-issued sufficiency verdict in docs/pd-acceptance.md",
+  "task_id": "pumpdesk-w5-u52-acceptance-docs",
+  "unverified": [
+    "The acceptance table summarises evidence held in the programme folder and the Texas run directory; it does not re-run any wave verification.",
+    "PR 336 merge and canonical reconcile are the coordinator steps that close the one PARTIALLY MET row."
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "dataset": "window1-subset",
+  "recorded_from_utc": "2026-12-02T21:26:57Z",
+  "recorded_to_utc": "2026-12-11T00:02:02Z",
+  "seed_hint": 0,
+  "provenance": "derived from the window-1 ledger (out-of-repo fixture, sha256 8bccf6f84833aab7facce21b589beabde6ac1c44d592333fe32e0bb1e14276a4): the two HaltSet windows (seq 6300-6450, 11280-11420) plus every OrderRejected/BreakerTripped/BreakerReset/HaltSet/HaltCleared row; identifiers anonymised with aliases (flow-fixture precedent), idempotency keys replaced with subset-<seq>, OrderPlaced approval/quote/risk JSON blobs blanked (G-3 secrets gate; none of it is load-bearing for halt/breaker replay)",
+  "sources": {
+    "window-1": "ledger.sqlite (see fixture README in the scratch fixtures directory)"
+  },
+  "sha256": {
+    "events.jsonl": "54683f2c337cbf51a1d4914b417906b8c1df3faceaeda0cfff2b8f0191752038",
+    "feed.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "notes": "In-repo derived subset for U2.3 halt/breaker reproduction tests. The full ledger is never committed."
+}

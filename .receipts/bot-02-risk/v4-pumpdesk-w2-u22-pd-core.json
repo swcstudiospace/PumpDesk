@@ -1,0 +1,36 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite Wave 2 unblocked in main chat 2027-01-02 15:14 AEDT)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u2.2-pd-core",
+  "claims": [
+    {
+      "claim": "pd-core holds ALL safety math with the PRD section 6 register compiled in verbatim (2% per-trade, 5% per-token, 5% daily-loss, 15% drawdown, 30% stop, 3 open positions, 20 trades/day, 10x liquidity floor, 60s mark freshness) and the PR #192/#196 paper-exemption mechanism entirely absent: no exemption fields and no mode-resolved widening anywhere, asserted by tests/absence.rs and a clean grep over crates/.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "evaluate_halts ports steps.py _detect_breach in the old order (kill latch, already-latched, human-cleared-today suppression, CorruptState on day_start <= 0, stale-MTM data_stale refusal, daily-loss 5% then drawdown 15%, both by integer cross-multiplication, then breakers) and reproduces both recorded window-1 halt points exactly (seq 6383 daily_loss and seq 11346 drawdown values are unit tests).",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "Marks carry age; the exit path refuses marks older than 60s into the explicit StaleExit state and every close records priced: bool (R-1/R-2). Breakers are pure state machines with the exact old constants; proptest proves sizing never exceeds the caps and halts are monotone in loss. INTERFACE.md freezes the surface as pd-core-iface/1.",
+      "evidence_command_index": 0
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "cargo test --workspace",
+      "exit_code": 0,
+      "note": "pd-core: 20 unit tests + exemption-absence test + 2 proptest properties pass; pd-ledger suites unchanged and green."
+    },
+    {
+      "cmd": "cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all -- --check && grep -rn exemption-field-names crates/ (no matches)",
+      "exit_code": 0,
+      "note": "Clippy and fmt clean; the PRD section 7 grep for the two exemption field names over crates/ is empty."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W2 U2.2: pd-core safety math, halts, breakers, hedge, INTERFACE.md freeze pd-core-iface/1",
+  "task_id": "pumpdesk-w2-u22-pd-core",
+  "unverified": [
+    "Window-1 halt reproduction through the full replay harness is U2.3; U2.2 pins the two recorded halt points as unit tests."
+  ]
+}

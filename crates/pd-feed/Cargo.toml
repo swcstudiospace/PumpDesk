@@ -1,0 +1,26 @@
+[package]
+name = "pd-feed"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[features]
+# The pump.fun REST adapter ships ONLY as this feature-gated stub
+# (PRD R-6: the endpoint returned HTTP 530 at probe time, twice).
+# Pricing never depends on it.
+pumpfun-rest = []
+
+[dependencies]
+pd-ledger = { path = "../pd-ledger" }
+pd-replay = { path = "../pd-replay" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+ureq = { version = "2", features = ["tls", "json"] }
+tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+url = "2"
+
+[[bin]]
+name = "pd-feed-record"
+path = "src/bin/pd-feed-record.rs"

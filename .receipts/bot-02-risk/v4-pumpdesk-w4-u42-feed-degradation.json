@@ -1,0 +1,34 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite, Wave 4 continuation of the 2027-01-02 commission)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u4.2-feed-degradation",
+  "claims": [
+    {
+      "claim": "PdFleet.FeedHealth degrades a mint on a corrupt mark (non-positive price), a stale mark (older than 120 s at ingest, the pd-core DataStale silence parameter), 3 recorded feed misses, or contradictory marks across sources (a price divergence above the fleet band documented in the module). Degradation appends FeedDegraded and NoNewPositions ledger events and is readable through PdFleet.FeedHealth.degraded/0 and PdFleet.OperatorSurface.status/0.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "The corrupt-feed drill drives a bot against a mint that degrades mid-test: a buy before degradation fills, a buy after degradation returns a NoNewPositions error naming the mint, a sell for the open position still succeeds, and a later fresh consistent mark recovers the mint with a FeedRecovered event. A second test drives the stale, miss-count and contradictory paths and reads the three reasons back from the degraded map.",
+      "evidence_command_index": 0
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "cd apps/pd_fleet && mix test",
+      "exit_code": 0,
+      "note": "7 tests, 0 failures: the 5 U4.1 tests plus the 2 U4.2 feed degradation tests."
+    },
+    {
+      "cmd": "uv run python ci/gates/check_secrets.py --base origin/main && uv run python ci/gates/check_contracts.py --base origin/main && uv run python ci/gates/check_desk_integrity.py --repo .",
+      "exit_code": 0,
+      "note": "G-3, G-4 and G-7 PASS on the stacked tree (run before this commit; the receipt gate G-2/G-5/G-6 runs on the receipt below in the same session)."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W4 U4.2: feed handling and degradation surface",
+  "task_id": "pumpdesk-w4-u42-feed-degradation",
+  "unverified": [
+    "The 5 percent contradiction band is a fleet-layer value documented in PdFleet.FeedHealth; the PRD names contradictory feeds without pinning a band, and pd-core governs individual mark freshness rather than cross-source agreement.",
+    "FeedHealth is driven in tests by direct ingest calls; no live adapter wiring is part of this unit (pd-feed adapters are W2 scope).",
+    "make check (the Python CI suite) was not run locally; no Python files change in this PR and the suite runs in CI."
+  ]
+}

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/pd-ledger", "crates/pd-core", "crates/pd-replay", "crates/pd-feed", "crates/pd-engine", "crates/pd-services", "crates/pd-signer"]
+members = ["crates/pd-ledger", "crates/pd-core", "crates/pd-replay", "crates/pd-feed", "crates/pd-engine", "crates/pd-eval", "crates/pd-services", "crates/pd-signer"]
 
 [workspace.package]
 edition = "2021"

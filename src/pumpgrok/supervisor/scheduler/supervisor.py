@@ -15,10 +15,10 @@ from typing import TYPE_CHECKING, Any
 from pumpgrok.core.ids import Clock
 from pumpgrok.core.manifests import EXPECTED_SEAT_IDS
 from pumpgrok.core.risk_budget import RiskBudget, budget_equity_lamports
-from pumpgrok.execution.deposits import position_deposits_by_seq
 from pumpgrok.ledger.autonomy import read_autonomy
+from pumpgrok.ledger.fold_cache import IncrementalFold
 from pumpgrok.ledger.paths import PAPER_LEDGER_PATH
-from pumpgrok.ledger.reducer import LedgerState, initial_state, reduce
+from pumpgrok.ledger.reducer import LedgerState, initial_state
 from pumpgrok.ledger.store import LedgerInconsistent, LedgerStore
 from pumpgrok.ledger.views import equity_lamports
 from pumpgrok.replay.clock import format_ts_utc
@@ -184,6 +184,7 @@ class Supervisor:
         self._last_rollover_day: str | None = None
         self._rollover_fail: tuple[str, int] = ("", 0)
         self._inflight: dict[str, asyncio.Task[str]] = {}
+        self._fold = IncrementalFold()
         self._seat_locks: dict[str, asyncio.Lock] = {seat: asyncio.Lock() for seat in ROSTER}
 
     @property
@@ -439,8 +440,15 @@ class Supervisor:
         return int(equity_lamports(self.fold_ledger(now)))
 
     def fold_ledger(self, now: float) -> LedgerState:
-        """Ledger state folded from genesis, dated to ``now``'s UTC day (read-only)."""
-        events = self._store.read(since_seq=1, limit=None)
+        """Ledger state dated to ``now``'s UTC day (read-only).
+
+        Folded incrementally (ledger.fold_cache): the first call folds from
+        genesis and later calls fold only the rows appended since, which is
+        byte-identical to a from-genesis fold because ``reduce`` is a pure
+        sequential fold. The genesis key covers every genesis input (source,
+        initial equity, UTC day), so a changed genesis -- a new UTC day
+        above all -- restarts from genesis exactly as a fresh fold would.
+        """
         meta_equity = self._store.get_meta("initial_equity_lamports")
         initial = (
             int(meta_equity) if meta_equity is not None else budget_equity_lamports(self._budget)
@@ -448,15 +456,17 @@ class Supervisor:
         meta_source = self._store.get_meta("source")
         if meta_source:
             source = meta_source
-        elif events:
-            source = str(events[0]["source"])
         else:
-            source = self._source
-        state = initial_state(source=source, initial_equity_lamports=initial, day_utc=utc_day(now))
-        deposits = position_deposits_by_seq(self._store)
-        for event in events:
-            state = reduce(state, event, deposits)
-        return state
+            head = self._store.read(since_seq=1, limit=1)
+            source = str(head[0]["source"]) if head else self._source
+        day = utc_day(now)
+        return self._fold.fold(
+            self._store,
+            genesis_key=(source, initial, day),
+            genesis=lambda: initial_state(
+                source=source, initial_equity_lamports=initial, day_utc=day
+            ),
+        )
 
     def _sync_risk_latch(self) -> None:
         """Mirror the latch set into RiskEngine so buys refuse desk-wide."""

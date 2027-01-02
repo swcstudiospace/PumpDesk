@@ -1,38 +1,54 @@
 {
-  "briefHash": "5a89bc6d25c656508559dc7703025784c35029538bfcb246e38041ce68ef7d87",
+  "briefHash": "30cf863d07b7878a3387a9996502fa5977b48574b30a4865416040f6b0cd8bff",
   "verdict": {
-    "briefHash": "5a89bc6d25c656508559dc7703025784c35029538bfcb246e38041ce68ef7d87",
+    "briefHash": "30cf863d07b7878a3387a9996502fa5977b48574b30a4865416040f6b0cd8bff",
     "repo": "swcstudiospace/PumpDesk",
-    "pr": 250,
-    "headSha": "d83b1c2301d49dce81068a1fbb13945dfa253b66",
+    "pr": 314,
+    "headSha": "6512217c0dc55d58c0a489fc7eb8f38fc806da7c",
     "round": 1,
     "score": {
       "score": 4,
       "rubricVersion": "v2",
       "openBlockers": 0,
-      "openMajors": 0,
+      "openMajors": 1,
       "openMinors": 0,
       "openNits": 0,
       "minorDeduction": 0,
-      "caps": [
-        "required stage(s) did not run (incumbent): capped at 4/5 until run or owner-waived"
-      ],
+      "caps": [],
       "missingStages": [
         "incumbent"
       ],
       "stagesComplete": false
     },
-    "findings": [],
+    "findings": [
+      {
+        "id": "F-1",
+        "repo": "swcstudiospace/PumpDesk",
+        "pr": 314,
+        "headSha": "6512217c0dc55d58c0a489fc7eb8f38fc806da7c",
+        "kind": "correctness",
+        "severity": "major",
+        "provenance": "panel:ember",
+        "title": "src/pumpgrok/runtime/runner.py _drive/_finish: steps_done is off by one for stopped or halted runs — on_step(index) sets steps_done=index before tick index executes and stop paths return True before u",
+        "body": "src/pumpgrok/runtime/runner.py _drive/_finish: steps_done is off by one for stopped or halted runs — on_step(index) sets steps_done=index before tick index executes and stop paths return True before updating, while _finish only corrects steps_done to steps_total when not stopped and not halted, so the terminal STOPPED snapshot undercounts completed ticks by 1.",
+        "disposition": {
+          "status": "open",
+          "round": 1
+        },
+        "roundRaised": 1,
+        "rubricVersion": "v2"
+      }
+    ],
     "stageRuns": [
       {
         "stage": "kb-context",
         "status": "ran",
-        "detail": "6 parts across 32 files"
+        "detail": "6 parts across 16 files"
       },
       {
         "stage": "ember",
         "status": "ran",
-        "detail": "score 5 confidence 0.95"
+        "detail": "score 4 confidence 0.85"
       },
       {
         "stage": "claude",
@@ -52,7 +68,7 @@
       {
         "stage": "opengrep",
         "status": "ran",
-        "detail": "0 finding(s) from 0 match(es) on added lines (32 file(s) scanned, engine cache)"
+        "detail": "0 finding(s) from 0 match(es) on added lines (16 file(s) scanned, engine cache)"
       },
       {
         "stage": "ai-security",
@@ -61,8 +77,8 @@
       },
       {
         "stage": "adversary",
-        "status": "ran",
-        "detail": "0 refutation runs"
+        "status": "failed",
+        "detail": "adversary transport failed: muse completion failed (muse: workspace root: /home/runner/work/PumpDesk/PumpDesk (cwd default)\nmuse: warning: rules file at /home/runner/work/PumpDesk/PumpDesk/AGENTS.md exists, but the workspace is untrusted, so it is skipped for this session; restart with --trust-workspace to load project rules\nmuse: Skills: 26 loaded ·)"
       }
     ],
     "panelComplete": false,
@@ -161,20 +177,18 @@
         }
       ]
     },
-    "synthesisAt": 1797887140579,
-    "signature": "888c194fd84cadaa08e5316bd8fe5d17783def23860cb0b9de17747b75bc12b0"
+    "synthesisAt": 1798690279722,
+    "signature": "7ecf5730d9901eedf5978539ab059ddb2a74260d94fd2a94a32cf17886f1c6d1"
   },
   "panelScore": {
     "score": 4,
     "rubricVersion": "v2",
     "openBlockers": 0,
-    "openMajors": 0,
+    "openMajors": 1,
     "openMinors": 0,
     "openNits": 0,
     "minorDeduction": 0,
-    "caps": [
-      "required stage(s) did not run (incumbent): capped at 4/5 until run or owner-waived"
-    ],
+    "caps": [],
     "missingStages": [
       "incumbent"
     ],
@@ -205,7 +219,7 @@
     {
       "stage": "opengrep",
       "status": "ran",
-      "detail": "0 finding(s) from 0 match(es) on added lines (32 file(s) scanned, engine pinned-download)"
+      "detail": "0 finding(s) from 0 match(es) on added lines (15 file(s) scanned, engine pinned-download)"
     },
     {
       "stage": "ai-security",
@@ -215,9 +229,11 @@
   ],
   "diff": {
     "agreed": [],
-    "panelOnly": [],
+    "panelOnly": [
+      "|correctness|src/pumpgrok/runtime/runner.py _drive/_finish: steps_done is off by one for stopped or halted runs — on_step(index) sets"
+    ],
     "incumbentOnly": [
-      "docs/SAFETY_INVARIANTS.md|correctness|INV-S-09 still claims the approval grammar `approve <ticket> <mint> <size> <slippage>` equals `rules/pumpgrok-team.mdc:3"
+      "src/pumpgrok/runtime/runner.py|correctness|steps_done undercounts completed ticks by 1 on stopped (and halted) runs: on_step(index) returns True on gate/deadline/d"
     ]
   },
   "perLens": [
@@ -230,9 +246,9 @@
     },
     {
       "lens": "ember",
-      "raised": 0,
+      "raised": 1,
       "matched": 0,
-      "precision": 1,
+      "precision": 0,
       "recall": 0
     },
     {
@@ -258,7 +274,7 @@
     }
   ],
   "spend": {
-    "runId": "ci-swcstudiospace/PumpDesk-250-d83b1c2301d4",
+    "runId": "ci-swcstudiospace/PumpDesk-314-6512217c0dc5",
     "phase": "panel-shadow",
     "estimatedTokens": 96500
   }

@@ -5,18 +5,33 @@
   "claims": [
     {
       "claim": "docs/pd-acceptance.md carries the PRD acceptance table for all five waves (criterion, artefact, result) sourced from the W2-W4 landing records, the merged PRs, and the W5 supervised paper run results.json, with unmet and partial rows stated plainly (R-7 second real dataset, cross-language promotion differential harness, Port-adapter row partial pending PR 336 merge, 16 percent APY not measured).",
-      "evidence_command_index": 0
+      "evidence_command_index": 1
     },
     {
       "claim": "The same document re-issues the W1 sufficiency verdict as SUFFICIENT WITH GAPS against observed W2-W5 evidence, naming which gaps closed (Rattle Bazel entry gate, recorder, Port adapter on the fixed tree) and which remain (window-2 ledger, pump.fun REST stub, differential harness, W5 PR merges outstanding).",
-      "evidence_command_index": 0
+      "evidence_command_index": 1
     }
   ],
   "commands": [
     {
       "cmd": "test -s docs/pd-acceptance.md && grep -c MET docs/pd-acceptance.md",
       "exit_code": 0,
-      "note": "Acceptance document present and populated; counts verified at commit time."
+      "note": "Acceptance document present and populated."
+    },
+    {
+      "cmd": "python3 -m json.tool runs/w5-w5-paper-20270102/results.json (Texas scratch run directory)",
+      "exit_code": 0,
+      "note": "W5 run results read firsthand: 6 of 6 drills pass, 5 paper fills, engine_adapter PdFleet.Engine.Port, 28 ledger events."
+    },
+    {
+      "cmd": "cd apps/pd_fleet && mix test",
+      "exit_code": 0,
+      "note": "17 tests, 0 failures on the W5 fixed tree (PR 336 branch), including the no-live-path tests cited in the table."
+    },
+    {
+      "cmd": "sha256sum of the W5 run evidence files, recorded in runs/w5-w5-paper-20270102/SHA256SUMS.txt",
+      "exit_code": 0,
+      "note": "Ledger export, halt-breaker extract, both sealed datasets and results.json hashed in the run directory."
     }
   ],
   "task": "PumpDesk actuarial rewrite W5 U5.2: PRD acceptance table and re-issued sufficiency verdict in docs/pd-acceptance.md",

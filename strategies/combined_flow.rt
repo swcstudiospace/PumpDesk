@@ -1,0 +1,99 @@
+// combined_flow — port of CombinedFlowStrategy in
+// src/pumpgrok/strategies/flow.py (two windows).
+//
+// Observed: buyers, both trade amounts and curve_progress (with
+// curve < 1) present, and price > 0. _reset: buyer count decreased.
+// Signal, in the Python's order: buyer acceleration across the two
+// windows (extra = last - 2*mid + first over the midpoint tick), then
+// buy volume over (midpoint, last] at least min_buy_lamports, then
+// imbalance bps (floor division), curve progress bps (Decimal) and
+// price move bps (floor division) each at their thresholds. Any
+// partial signal is a non-fire. Reason:
+// "flow {imbalance}bps, extra buyers {extra}, curve {progress}bps, move {move}bps".
+
+use crate::common::{bps_floor, dec_diff_bps, floor_div, Intent, Tick, WindowState};
+
+pub struct CombinedFlow {
+    imbalance_bps: i64,
+    extra_buyers: i64,
+    progress_bps: i64,
+    min_buy_lamports: i64,
+    min_move_bps: i64,
+    state: WindowState,
+}
+
+impl CombinedFlow {
+    pub fn new(
+        window_seconds: i64,
+        imbalance_bps: i64,
+        extra_buyers: i64,
+        progress_bps: i64,
+        min_buy_lamports: i64,
+        min_move_bps: i64,
+    ) -> CombinedFlow {
+        CombinedFlow {
+            imbalance_bps,
+            extra_buyers,
+            progress_bps,
+            min_buy_lamports,
+            min_move_bps,
+            state: WindowState::new(window_seconds, 2),
+        }
+    }
+
+    pub fn on_tick(&mut self, tick: &Tick) {
+        let reset = match self.state.last_tick(&tick.mint) {
+            Some(prev) => tick.buyers.unwrap_or(0) < prev.buyers.unwrap_or(0),
+            None => false,
+        };
+        let observed = tick.buyers.is_some()
+            && tick.buy.is_some()
+            && tick.sell.is_some()
+            && tick.curve.is_some()
+            && tick.curve_f64 < 1.0
+            && tick.price > 0;
+        self.state.on_tick(tick, observed, reset);
+    }
+
+    pub fn decide(&mut self, tick: &Tick) -> Option<Intent> {
+        let history = self.state.decide_history(tick)?;
+        let last = &history[history.len() - 1];
+        let midpoint = last.ts - self.state.window;
+        let middle = history.iter().rev().find(|t| t.ts <= midpoint)?;
+        let extra = last.buyers.unwrap_or(0) - 2 * middle.buyers.unwrap_or(0)
+            + history[0].buyers.unwrap_or(0);
+        if extra < self.extra_buyers {
+            return None;
+        }
+        let mut buys: i128 = 0;
+        let mut sells: i128 = 0;
+        for point in &history {
+            if point.ts > midpoint {
+                buys += point.buy.unwrap_or(0) as i128;
+                sells += point.sell.unwrap_or(0) as i128;
+            }
+        }
+        if buys < self.min_buy_lamports as i128 {
+            return None;
+        }
+        let imbalance = floor_div((buys - sells) * 10_000, buys + sells) as i64;
+        let progress = dec_diff_bps(last.curve?, middle.curve?);
+        let move_bps = bps_floor(last.price, middle.price);
+        if imbalance < self.imbalance_bps
+            || progress < self.progress_bps
+            || move_bps < self.min_move_bps
+        {
+            return None;
+        }
+        self.state.mark_fired(&tick.mint);
+        Some(Intent {
+            strategy_id: "combined_flow".to_string(),
+            mint: tick.mint.clone(),
+            size: 1_000_000,
+            reason: format!(
+                "flow {}bps, extra buyers {}, curve {}bps, move {}bps",
+                imbalance, extra, progress, move_bps
+            ),
+        })
+    }
+}

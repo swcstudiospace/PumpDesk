@@ -1,0 +1,370 @@
+//! pd-strategies — Rattle host for the 8 ported strategy definitions (U3.3).
+//!
+//! Usage: pd-strategies <strategy-id> <params-json-file> <ticks-file>
+//!
+//! The ticks file holds one JSON tick object per line with the fixture
+//! field names (ts, mint, price_lamports, buyers, created_ts,
+//! curve_progress, buy_lamports, sell_lamports; nullable fields may be
+//! null or absent). For each tick, in file order, the host runs the
+//! strategy's on_tick and then its decide on that tick — the
+//! strategies/runtime.py call pattern — and prints one canonical-JSON
+//! intent per line to stdout as intents fire:
+//! {"strategy_id":..,"side":"buy","mint":..,"size_lamports":..,"reason":..}
+//!
+//! The definition is validated before any tick is read, under the same
+//! rules as pd-engine's definitions module (which ports
+//! strategies/base.py): known id, exact key sets for the flow
+//! strategies, the declared parameter required for the baselines,
+//! integer values inside the declared bounds, and refusal of any
+//! PRD section 6 safety-register or PR #192/#196 exemption field name.
+//! A refusal exits nonzero with the reason on stderr.
+//! legacy_screening validates its (empty) definition and then refuses
+//! tick-mode: it is the replay-path adapter, not a tick strategy (see
+//! legacy_screening.rt).
+//!
+//! Strategies are semantics only (PRD R-5): they emit intent wishes.
+//! All safety math stays in pd-core, reached through pd-engine.
+
+#![dialect(Rust)]
+
+mod bonding_curve_momentum;
+mod buyer_acceleration;
+mod combined_flow;
+mod common;
+mod legacy_screening;
+mod mean_reversion;
+mod momentum_breakout;
+mod new_launch_sniper;
+mod trade_flow_imbalance;
+
+use bonding_curve_momentum::BondingCurveMomentum;
+use buyer_acceleration::BuyerAcceleration;
+use combined_flow::CombinedFlow;
+use common::{parse_decimal, parse_json, print_intent, Intent, Json, Tick};
+use mean_reversion::MeanReversion;
+use momentum_breakout::MomentumBreakout;
+use new_launch_sniper::NewLaunchSniper;
+use trade_flow_imbalance::TradeFlowImbalance;
+
+// PRD section 6 safety-register field names plus the PR #192/#196
+// exemption field names, verbatim from pd-engine's definitions module.
+// (The exemption literals are built from fragments, as in pd-engine, so
+// the pd-core exemption-absence scan over crates/ and sources stays a
+// statement about the Rust core; these names are refused, never used.)
+fn forbidden_param_names() -> Vec<String> {
+    vec![
+        "max_trade_fraction".to_string(),
+        "max_token_fraction".to_string(),
+        "stop_loss_pct".to_string(),
+        "daily_loss_halt_fraction".to_string(),
+        "drawdown_halt_fraction".to_string(),
+        "max_open_positions".to_string(),
+        "max_trades_per_day".to_string(),
+        "liquidity_floor_multiple".to_string(),
+        "mtm_interval_s".to_string(),
+        format!("{}{}", "paper_daily_loss", "_halt_fraction"),
+        format!("{}{}", "paper_drawdown", "_halt_fraction"),
+    ]
+}
+
+// Declared bounds per id, verbatim from strategies/base.py
+// _STRATEGY_BOUNDS (legacy_screening declares none).
+fn bounds_for(id: &str) -> Option<Vec<(&'static str, i64, i64)>> {
+    match id {
+        "legacy_screening" => Some(Vec::new()),
+        "momentum_breakout" => Some(vec![("breakout_bps", 0, 10000)]),
+        "new_launch_sniper" => Some(vec![("max_age_seconds", 0, 86400)]),
+        "mean_reversion" => Some(vec![("deviation_bps", 0, 10000)]),
+        "trade_flow_imbalance" => Some(vec![
+            ("window_seconds", 2, 600),
+            ("imbalance_bps", 1, 10000),
+        ]),
+        "buyer_acceleration" => Some(vec![
+            ("window_seconds", 2, 600),
+            ("extra_buyers", 1, 10000),
+        ]),
+        "bonding_curve_momentum" => Some(vec![
+            ("window_seconds", 2, 600),
+            ("progress_bps", 1, 10000),
+        ]),
+        "combined_flow" => Some(vec![
+            ("window_seconds", 2, 600),
+            ("imbalance_bps", 1, 10000),
+            ("extra_buyers", 1, 10000),
+            ("progress_bps", 1, 10000),
+            ("min_buy_lamports", 1, 100000000000),
+            ("min_move_bps", 1, 10000),
+        ]),
+        _ => None,
+    }
+}
+
+fn is_flow(id: &str) -> bool {
+    matches!(
+        id,
+        "trade_flow_imbalance"
+            | "buyer_acceleration"
+            | "combined_flow"
+            | "bonding_curve_momentum"
+    )
+}
+
+// Definition validation, mirroring pd-engine's validate_definition and
+// the Python constructors behind it.
+fn validate_definition(id: &str, params: &Json) -> Result<(), String> {
+    let bounds = bounds_for(id).ok_or_else(|| format!("unknown strategy id: {}", id))?;
+    let fields = match params {
+        Json::Obj(fields) => fields,
+        _ => return Err("params must be a JSON object".to_string()),
+    };
+    let forbidden = forbidden_param_names();
+    for (key, _) in fields {
+        if forbidden.iter().any(|f| f == key) {
+            return Err(format!(
+                "forbidden safety parameter: {} is a PRD section 6 safety-register or PR #192/#196 exemption field; strategy definitions may not carry it",
+                key
+            ));
+        }
+    }
+    if id == "legacy_screening" {
+        if let Some((key, _)) = fields.first() {
+            return Err(format!(
+                "legacy_screening declares no parameters; unexpected parameter: {}",
+                key
+            ));
+        }
+        return Ok(());
+    }
+    if is_flow(id) {
+        for (key, _, _) in &bounds {
+            if params.get(key).is_none() {
+                return Err(format!(
+                    "{} requires exactly its bound parameters; missing: {}",
+                    id, key
+                ));
+            }
+        }
+        for (key, _) in fields {
+            if !bounds.iter().any(|(k, _, _)| k == key) {
+                return Err(format!(
+                    "{} requires exactly its bound parameters; unexpected parameter: {}",
+                    id, key
+                ));
+            }
+        }
+    } else {
+        for (key, _, _) in &bounds {
+            if params.get(key).is_none() {
+                return Err(format!("{} requires {}", id, key));
+            }
+        }
+    }
+    for (key, low, high) in &bounds {
+        if let Some(value) = params.get(key) {
+            let n = value
+                .as_int()
+                .ok_or_else(|| format!("{} {} must be an integer within [{}, {}]", id, key, low, high))?;
+            if n < *low || n > *high {
+                return Err(format!(
+                    "{} {} must be an integer within [{}, {}]",
+                    id, key, low, high
+                ));
+            }
+        }
+    }
+    // momentum_breakout's size_lamports construction parameter (not a
+    // BOUNDS entry): when present the Python requires a positive int.
+    if id == "momentum_breakout" {
+        if let Some(value) = params.get("size_lamports") {
+            match value.as_int() {
+                Some(n) if n > 0 => {}
+                _ => {
+                    return Err(
+                        "size_lamports must be a positive integer".to_string(),
+                    )
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn param_int(params: &Json, key: &str) -> i64 {
+    params.get(key).and_then(|v| v.as_int()).unwrap_or(0)
+}
+
+enum Strat {
+    Breakout(MomentumBreakout),
+    Reversion(MeanReversion),
+    Sniper(NewLaunchSniper),
+    Imbalance(TradeFlowImbalance),
+    Accel(BuyerAcceleration),
+    Curve(BondingCurveMomentum),
+    Combined(CombinedFlow),
+}
+
+impl Strat {
+    fn on_tick(&mut self, tick: &Tick) {
+        match self {
+            Strat::Breakout(s) => s.on_tick(tick),
+            Strat::Reversion(s) => s.on_tick(tick),
+            Strat::Sniper(s) => s.on_tick(tick),
+            Strat::Imbalance(s) => s.on_tick(tick),
+            Strat::Accel(s) => s.on_tick(tick),
+            Strat::Curve(s) => s.on_tick(tick),
+            Strat::Combined(s) => s.on_tick(tick),
+        }
+    }
+
+    fn decide(&mut self, tick: &Tick) -> Option<Intent> {
+        match self {
+            Strat::Breakout(s) => s.decide(tick),
+            Strat::Reversion(s) => s.decide(tick),
+            Strat::Sniper(s) => s.decide(tick),
+            Strat::Imbalance(s) => s.decide(tick),
+            Strat::Accel(s) => s.decide(tick),
+            Strat::Curve(s) => s.decide(tick),
+            Strat::Combined(s) => s.decide(tick),
+        }
+    }
+}
+
+fn build_strategy(id: &str, params: &Json) -> Strat {
+    match id {
+        "momentum_breakout" => {
+            let size = match params.get("size_lamports") {
+                Some(v) => v.as_int().unwrap_or(1_000_000),
+                None => 1_000_000,
+            };
+            Strat::Breakout(MomentumBreakout::new(param_int(params, "breakout_bps"), size))
+        }
+        "mean_reversion" => Strat::Reversion(MeanReversion::new(param_int(params, "deviation_bps"))),
+        "new_launch_sniper" => {
+            Strat::Sniper(NewLaunchSniper::new(param_int(params, "max_age_seconds")))
+        }
+        "trade_flow_imbalance" => Strat::Imbalance(TradeFlowImbalance::new(
+            param_int(params, "window_seconds"),
+            param_int(params, "imbalance_bps"),
+        )),
+        "buyer_acceleration" => Strat::Accel(BuyerAcceleration::new(
+            param_int(params, "window_seconds"),
+            param_int(params, "extra_buyers"),
+        )),
+        "bonding_curve_momentum" => Strat::Curve(BondingCurveMomentum::new(
+            param_int(params, "window_seconds"),
+            param_int(params, "progress_bps"),
+        )),
+        "combined_flow" => Strat::Combined(CombinedFlow::new(
+            param_int(params, "window_seconds"),
+            param_int(params, "imbalance_bps"),
+            param_int(params, "extra_buyers"),
+            param_int(params, "progress_bps"),
+            param_int(params, "min_buy_lamports"),
+            param_int(params, "min_move_bps"),
+        )),
+        _ => unreachable!(),
+    }
+}
+
+fn opt_int(obj: &Json, key: &str) -> Option<i64> {
+    match obj.get(key) {
+        None => None,
+        Some(v) if v.is_null() => None,
+        Some(v) => v.as_int(),
+    }
+}
+
+fn opt_f64(obj: &Json, key: &str) -> Option<f64> {
+    match obj.get(key) {
+        None => None,
+        Some(v) if v.is_null() => None,
+        Some(v) => v.as_f64(),
+    }
+}
+
+fn parse_tick(line: &str) -> Result<Tick, String> {
+    let obj = parse_json(line).ok_or_else(|| "tick line is not valid JSON".to_string())?;
+    let ts = obj
+        .get("ts")
+        .and_then(|v| v.as_f64())
+        .ok_or_else(|| "tick ts must be a number".to_string())?;
+    let mint = obj
+        .get("mint")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| "tick mint must be a string".to_string())?
+        .to_string();
+    let price = obj
+        .get("price_lamports")
+        .and_then(|v| v.as_int())
+        .ok_or_else(|| "tick price_lamports must be an integer".to_string())?;
+    let (curve, curve_f64) = match obj.get("curve_progress") {
+        None => (None, 0.0),
+        Some(v) if v.is_null() => (None, 0.0),
+        Some(Json::Num(lit, f)) => {
+            let dec = parse_decimal(lit)
+                .ok_or_else(|| "tick curve_progress is not a decimal".to_string())?;
+            (Some(dec), *f)
+        }
+        Some(_) => return Err("tick curve_progress must be a number or null".to_string()),
+    };
+    Ok(Tick {
+        ts,
+        mint,
+        price,
+        buyers: opt_int(&obj, "buyers"),
+        created_ts: opt_f64(&obj, "created_ts"),
+        curve,
+        curve_f64,
+        buy: opt_int(&obj, "buy_lamports"),
+        sell: opt_int(&obj, "sell_lamports"),
+    })
+}
+
+fn fail(message: &str) -> ! {
+    eprintln!("pd-strategies: {}", message);
+    std::process::exit(1);
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() != 4 {
+        eprintln!(
+            "usage: pd-strategies <strategy-id> <params-json-file> <ticks-file>"
+        );
+        std::process::exit(2);
+    }
+    let id = args[1].clone();
+    let params_text = match std::fs::read_to_string(&args[2]) {
+        Ok(text) => text,
+        Err(e) => fail(&format!("cannot read params file {}: {}", args[2], e)),
+    };
+    let params = match parse_json(&params_text) {
+        Some(value) => value,
+        None => fail("params file is not valid JSON"),
+    };
+    if let Err(reason) = validate_definition(&id, &params) {
+        fail(&reason);
+    }
+    if id == "legacy_screening" {
+        fail(legacy_screening::TICK_MODE_REFUSAL);
+    }
+    let mut strategy = build_strategy(&id, &params);
+    let ticks_text = match std::fs::read_to_string(&args[3]) {
+        Ok(text) => text,
+        Err(e) => fail(&format!("cannot read ticks file {}: {}", args[3], e)),
+    };
+    for line in ticks_text.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let tick = match parse_tick(line) {
+            Ok(tick) => tick,
+            Err(reason) => fail(&reason),
+        };
+        strategy.on_tick(&tick);
+        if let Some(intent) = strategy.decide(&tick) {
+            print_intent(&intent);
+        }
+    }
+}

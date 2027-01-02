@@ -449,6 +449,10 @@ ownership:
     owner: bot-02-risk
 
 
+  # --- Rattle strategy layer (W3, U3.3): RISK owns the ported strategies --
+  - pattern: "strategies/**"
+    owner: bot-02-risk
+
   # --- Receipts: one rule per seat ----------------------------------------
   - pattern: ".receipts/bot-00-chief/**"
     owner: bot-00-chief

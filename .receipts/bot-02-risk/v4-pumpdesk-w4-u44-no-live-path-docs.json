@@ -1,0 +1,37 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite, Wave 4 continuation of the 2027-01-02 commission)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u4.4-no-live-path-docs",
+  "claims": [
+    {
+      "claim": "PdFleet.NoLivePath ports the old desk test_import_graph_no_live check to the new tree: it scans apps/pd_fleet lib and config sources, apps/pd_fleet/mix.exs, and crates/pd-eval sources for forbidden live-path names (assembled from fragments in the checker, which excludes its own file from the scan) and returns hits with file and name. PdFleet.NoLivePathTest asserts the scan of the delivered tree is empty.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "The checker is demonstrated able to fail: the same test builds a fixture tree under the system temp dir whose lib file carries an assembled forbidden name, and asserts scan returns a hit naming it, check returns an error tuple, and check! raises. The fixture is removed at the end of the test.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "docs/pd-fleet-operator.md is the operator guide for the fleet: operator starting and stopping (with a unit template in the old desk shape, Restart=no and no Install section), supervision and reconcile-before-action behaviour, the kill switch latch plus the recorded human approval clear flow, the feed degradation surface, and the self-learning loop with the frozen-promotion note for the single real recorded dataset (PRD R-7).",
+      "evidence_command_index": 1
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "cd apps/pd_fleet && mix test",
+      "exit_code": 0,
+      "note": "16 tests, 0 failures: the 14 U4.1-U4.3 tests plus the 2 no-live-path tests (delivered tree clean; fixture tree flagged)."
+    },
+    {
+      "cmd": "uv run python ci/gates/check_ownership.py --validate-manifest && uv run python ci/gates/check_secrets.py --base origin/main && uv run python ci/gates/check_contracts.py --base origin/main && uv run python ci/gates/check_desk_integrity.py --repo .",
+      "exit_code": 0,
+      "note": "G-1 manifest OK (199 rules); G-3 PASS; G-4 PASS; G-7 PASS on the stacked tree."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W4 U4.4: no-live-path build check plus operator docs",
+  "task_id": "pumpdesk-w4-u44-no-live-path-docs",
+  "unverified": [
+    "The checker scans the fleet app and pd-eval sources named in PdFleet.NoLivePath; it does not scan the wider workspace (the old desk Python tree keeps its own test_import_graph_no_live coverage in the Python suite).",
+    "make check (the Python CI suite) was not run locally; no Python files change in this PR and the suite runs in CI."
+  ]
+}

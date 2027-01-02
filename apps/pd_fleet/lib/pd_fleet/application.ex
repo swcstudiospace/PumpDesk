@@ -16,7 +16,7 @@ defmodule PdFleet.Application do
         {Registry, keys: :unique, name: PdFleet.BotRegistry},
         PdFleet.Ledger,
         PdFleet.KillSwitch
-      ] ++ engine_child() ++ [PdFleet.FeedHealth, PdFleet.BotSupervisor]
+      ] ++ engine_child() ++ [PdFleet.FeedHealth, PdFleet.Loop, PdFleet.BotSupervisor]
 
     opts = [strategy: :one_for_one, name: PdFleet.Supervisor]
     Supervisor.start_link(children, opts)

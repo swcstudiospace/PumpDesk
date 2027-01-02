@@ -1,0 +1,47 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite, Wave 4 continuation of the 2027-01-02 commission)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u4.3-pd-eval-loop",
+  "claims": [
+    {
+      "claim": "crates/pd-eval implements promotion-rule/1 in Rust: judge() validates the candidate definition through pd-engine validate_definition_value before evaluation, refuses fewer than two promotion datasets, refuses a promotion dataset overlapping the generation set, and otherwise requires per-dataset floors and a net PnL win over the incumbent on the clean run and on the degraded-input run, with worst-window drawdown held to the drawdown floor. A granted promotion returns evidence with dataset ids, a SHA-256 scorecard hash and the rule version.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "The pd-eval test suite covers the four named cases: refusal on one dataset (InsufficientDatasets), refusal on overlapping generation and promotion datasets (OverlappingDataset), promotion on two independent wins (evidence with two dataset ids and a 64-hex-character hash), and the hostile case (clean win, degraded run below the profit-factor floor, DegradedRunFails). Two further tests cover a closed-trades floor failure and a safety-parameter definition refused before evaluation.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "PdFleet.Loop orchestrates the PRD section 5 lifecycle in the fleet app (candidate to evaluating on a complete parameter set plus a recorded generation dataset, evaluating to paper-deployed on a rule pass, evaluating to retired on a rule failure, paper-deployed to retired on an operator or safety retire), with minimum dwell, a concurrent-evaluation cap, a promotions-per-period cap, an evidence freeze that blocks promotions and not retirements, and a retirement-spike pause with an operator alert event. PdFleet.PromotionRule states the same promotion-rule/1 the Rust crate judges, and each transition appends a CandidateTransition ledger event carrying dataset ids, scorecard hash and rule version.",
+      "evidence_command_index": 1
+    },
+    {
+      "claim": "The loop test suite in apps/pd_fleet covers the promotion refusals and grant through the orchestrator, the hostile-evaluation retirement, a safety-parameter candidate refused at submission, the freeze behaviour, and the retirement-spike pause. The workspace Cargo.toml gains the crates/pd-eval member and Cargo.lock gains the pd-eval package entry; pd-eval depends on pd-engine, serde, serde_json, rust_decimal and sha2 from the workspace dependency set.",
+      "evidence_command_index": 1
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "cargo test -p pd-eval",
+      "exit_code": 0,
+      "note": "6 tests pass in crates/pd-eval/tests/promotion.rs. cargo test --workspace also passes (pd-eval included), cargo clippy -p pd-eval --all-targets -- -D warnings is clean, and cargo fmt --all -- --check is clean after formatting."
+    },
+    {
+      "cmd": "cd apps/pd_fleet && mix test",
+      "exit_code": 0,
+      "note": "14 tests, 0 failures: the 7 U4.1/U4.2 tests plus 7 loop orchestration tests."
+    },
+    {
+      "cmd": "uv run python ci/gates/check_secrets.py --base origin/main && uv run python ci/gates/check_contracts.py --base origin/main && uv run python ci/gates/check_desk_integrity.py --repo .",
+      "exit_code": 0,
+      "note": "G-3, G-4 and G-7 PASS on the stacked tree."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W4 U4.3: crates/pd-eval judge plus fleet loop orchestration",
+  "task_id": "pumpdesk-w4-u43-pd-eval-loop",
+  "unverified": [
+    "Real promotion stays frozen in production by the rule itself: one real recorded dataset exists today (PRD R-7), so the two-independent-dataset requirement cannot be met outside fixtures. Verification here is fixture-scale, as the unit specifies.",
+    "PdFleet.PromotionRule (Elixir) and pd-eval (Rust) are two statements of promotion-rule/1 pinned by shared fixtures in their respective suites; no cross-language differential harness runs them against each other in this unit.",
+    "make check (the Python CI suite) was not run locally; no Python files change in this PR and the suite runs in CI."
+  ]
+}

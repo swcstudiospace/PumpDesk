@@ -1,0 +1,81 @@
+// mean_reversion — port of src/pumpgrok/strategies/mean_reversion.py.
+//
+// Per-mint price history; the reference mean is over strictly-prior
+// prices with the Python's exact slicing quirk ported verbatim:
+// prior = history[:-1] if len(history) > 1 else history, and a decision
+// needs len(prior) >= 2. deviation_bps = (mean - price) * 10000 // mean
+// (floor division) at or above deviation_bps fires one buy per mint;
+// the intent size is the literal 1_000_000, as in the Python.
+
+use crate::common::{floor_div, Intent, Tick};
+
+pub struct MeanReversion {
+    threshold_bps: i64,
+    history: Vec<(String, Vec<i64>)>,
+    fired: Vec<String>,
+}
+
+impl MeanReversion {
+    pub fn new(threshold_bps: i64) -> MeanReversion {
+        MeanReversion {
+            threshold_bps,
+            history: Vec::new(),
+            fired: Vec::new(),
+        }
+    }
+
+    pub fn on_tick(&mut self, tick: &Tick) {
+        match self.history.iter_mut().find(|(m, _)| m == &tick.mint) {
+            Some((_, prices)) => prices.push(tick.price),
+            None => self
+                .history
+                .push((tick.mint.clone(), vec![tick.price])),
+        }
+    }
+
+    pub fn decide(&mut self, tick: &Tick) -> Option<Intent> {
+        if self.fired.iter().any(|m| m == &tick.mint) {
+            return None;
+        }
+        let history = self
+            .history
+            .iter()
+            .find(|(m, _)| m == &tick.mint)
+            .map(|(_, h)| h.clone())
+            .unwrap_or_default();
+        // Strictly-prior slicing quirk, verbatim: when the history holds
+        // only the current tick, `prior` is that history itself (and the
+        // len(prior) >= 2 check below then refuses, as in the Python).
+        let prior_len = if history.len() > 1 {
+            history.len() - 1
+        } else {
+            history.len()
+        };
+        if prior_len < 2 {
+            return None;
+        }
+        let mut sum: i128 = 0;
+        for price in history.iter().take(prior_len) {
+            sum += *price as i128;
+        }
+        let mean = floor_div(sum, prior_len as i128);
+        if mean <= 0 {
+            return None;
+        }
+        let deviation_bps =
+            floor_div((mean - tick.price as i128) * 10_000, mean) as i64;
+        if deviation_bps < self.threshold_bps {
+            return None;
+        }
+        self.fired.push(tick.mint.clone());
+        Some(Intent {
+            strategy_id: "mean_reversion".to_string(),
+            mint: tick.mint.clone(),
+            size: 1_000_000,
+            reason: format!(
+                "reversion {}bps >= {}bps",
+                deviation_bps, self.threshold_bps
+            ),
+        })
+    }
+}

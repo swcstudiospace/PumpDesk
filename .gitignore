@@ -24,3 +24,6 @@ coverage.xml
 elixir/_build/
 elixir/deps/
 erl_crash.dump
+
+# U3.3: compiled Rattle strategy host (built by strategies/build.sh)
+strategies/pd-strategies

@@ -1,0 +1,18 @@
+// legacy_screening — NOT a tick strategy.
+//
+// In the old desk, legacy_screening is the replay-path adapter
+// (src/pumpgrok/strategies/legacy.py): run_legacy delegates to
+// pumpgrok.supervisor.scheduler.run_once_replay over a recorded dataset.
+// It has no on_tick/decide hook, no parameters (bounds are empty in
+// strategies/base.py and in pd-engine's definitions), and no tick
+// behaviour to port. This file exists so the porting list stays one
+// file per strategy id and the fact is recorded in the port itself:
+//
+//   the host recognises the id, validates its (empty) definition, and
+//   then refuses tick-mode with TICK_MODE_REFUSAL. Screening runs
+//   through the pd-replay path; parity for the legacy path is the
+//   replay parity proven by the old desk's own tests
+//   (tests/strategies/test_legacy_parity.py), not a tick differential.
+//   No tick behaviour is invented for it here.
+
+pub const TICK_MODE_REFUSAL: &str = "legacy_screening is not a tick strategy: it is the replay-path adapter (strategies/legacy.py run_legacy -> run_once_replay); screening runs through the pd-replay path and the pd-strategies host emits no tick intents for it";

@@ -1,0 +1,50 @@
+// new_launch_sniper — port of src/pumpgrok/strategies/new_launch_sniper.py.
+//
+// Fires one buy per mint while the mint's age (ts - created_ts, floored
+// at 0.0, both f64 exactly as Python floats) is at most max_age_seconds;
+// a tick without created_ts never fires. on_tick is a no-op in the
+// Python and here. The reason carries the Python float rendering of the
+// age (integral ages print with a trailing ".0").
+
+use crate::common::{fmt_py_float, Intent, Tick};
+
+pub struct NewLaunchSniper {
+    max_age_seconds: i64,
+    fired: Vec<String>,
+}
+
+impl NewLaunchSniper {
+    pub fn new(max_age_seconds: i64) -> NewLaunchSniper {
+        NewLaunchSniper {
+            max_age_seconds,
+            fired: Vec::new(),
+        }
+    }
+
+    pub fn on_tick(&mut self, _tick: &Tick) {}
+
+    pub fn decide(&mut self, tick: &Tick) -> Option<Intent> {
+        if self.fired.iter().any(|m| m == &tick.mint) {
+            return None;
+        }
+        let created = tick.created_ts?;
+        let mut age = tick.ts - created;
+        if age < 0.0 {
+            age = 0.0;
+        }
+        if age > self.max_age_seconds as f64 {
+            return None;
+        }
+        self.fired.push(tick.mint.clone());
+        Some(Intent {
+            strategy_id: "new_launch_sniper".to_string(),
+            mint: tick.mint.clone(),
+            size: 1_000_000,
+            reason: format!(
+                "early window age {}s <= {}s",
+                fmt_py_float(age),
+                self.max_age_seconds
+            ),
+        })
+    }
+}

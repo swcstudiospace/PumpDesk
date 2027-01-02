@@ -453,6 +453,10 @@ ownership:
   - pattern: "strategies/**"
     owner: bot-02-risk
 
+  # --- Elixir fleet + eval (W4): RISK owns the pd_fleet app tree ---
+  - pattern: "apps/**"
+    owner: bot-02-risk
+
   # --- Receipts: one rule per seat ----------------------------------------
   - pattern: ".receipts/bot-00-chief/**"
     owner: bot-00-chief

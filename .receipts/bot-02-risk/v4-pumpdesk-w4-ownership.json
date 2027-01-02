@@ -1,0 +1,28 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite, Wave 4 continuation of the 2027-01-02 commission)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u4-ownership",
+  "claims": [
+    {
+      "claim": "ownership.yaml gains one rule, apps/** owned by bot-02-risk, inserted before the receipts section. The base manifest has no rule covering the .ex/.exs extensions or the apps/ tree that Wave 4 U4.1 introduces, and the G-1 gate judges a PR against the base ref manifest, so this rule needs to reach main before the U4.1 PR can pass G-1. This mirrors the merged PR #330 precursor for strategies/**. crates/pd-eval paths in U4.3 are covered by the existing suffix rules for .rs and .toml files.",
+      "evidence_command_index": 0
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "uv run python ci/gates/check_ownership.py --validate-manifest",
+      "exit_code": 0,
+      "note": "G-1 manifest OK - 10 bots, 199 rules; 2263 tracked path(s), each with one declared owner."
+    },
+    {
+      "cmd": "git diff origin/main...HEAD --stat",
+      "exit_code": 0,
+      "note": "Two files: ownership.yaml (one rule added) and this receipt."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W4 precursor: declare bot-02-risk ownership of apps/** so the Elixir fleet PRs can pass gate G-1",
+  "task_id": "pumpdesk-w4-ownership",
+  "unverified": [
+    "The U4.1 PR G-1 result can be observed after this precursor merges to main and the U4.1 PR checks run against the updated base manifest."
+  ]
+}

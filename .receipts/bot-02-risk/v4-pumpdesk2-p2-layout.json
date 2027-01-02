@@ -7,7 +7,7 @@
     {
       "cmd": "make rust-check",
       "exit_code": 0,
-      "output_tail": "root workspace: 66 tests passed across seven crates (pd-services http: 4, pd-signer: 1)"
+      "output_tail": "root workspace: 66 tests passed across seven crates, including the pd-ledger window-1 fold and hash chain, after moving rusqlite to 0.41"
     },
     {
       "cmd": "make elixir-check",
@@ -66,7 +66,7 @@
   ],
   "rollback_plan": "Revert the merge commit with git revert; the two new trees, the make targets and the two CI jobs go together.",
   "unverified": [
-    "cargo audit was not run by hand: cargo-audit is not installed on the build host. The CI rust job installs and runs it over the whole workspace lockfile.",
+    "cargo audit was not run by hand: cargo-audit is not installed on the build host. The CI rust job runs it; its first run over the shared lockfile reported RUSTSEC-2026-0459 in libsqlite3-sys 0.30.1, which the rusqlite 0.41 bump replaces.",
     "The new rust and elixir CI jobs had not run when this was written.",
     "make check was not run end to end; the full pytest suite, mypy and pip-audit were not run because no Python source changed.",
     "The Phoenix hub and the Actix service were exercised by tests only, not started and visited.",

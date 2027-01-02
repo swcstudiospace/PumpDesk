@@ -449,6 +449,10 @@ ownership:
     owner: bot-02-risk
 
 
+  # --- Rattle strategy layer (W3, U3.3): RISK owns the ported strategies --
+  - pattern: "strategies/**"
+    owner: bot-02-risk
+
   # --- PumpDesk 2.0 Elixir tree (ADR-0006). One infrastructure owner until
   # phase 4 splits modules by seat; after the suffix rules so it wins. The Rust
   # crates are already covered by the *.rs, *.toml and Cargo.lock rules.

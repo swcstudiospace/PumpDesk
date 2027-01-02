@@ -1,0 +1,65 @@
+// momentum_breakout — port of src/pumpgrok/strategies/momentum_breakout.py.
+//
+// Per-mint running low; move_bps = (price - low) * 10000 // low (Python
+// floor division) at or above breakout_bps fires one buy per mint. The
+// intent size is the size_lamports construction parameter (default
+// 1_000_000), exactly as in the Python.
+
+use crate::common::{bps_floor, Intent, Tick};
+
+pub struct MomentumBreakout {
+    threshold_bps: i64,
+    size_lamports: i64,
+    lows: Vec<(String, i64)>,
+    fired: Vec<String>,
+}
+
+impl MomentumBreakout {
+    pub fn new(threshold_bps: i64, size_lamports: i64) -> MomentumBreakout {
+        MomentumBreakout {
+            threshold_bps,
+            size_lamports,
+            lows: Vec::new(),
+            fired: Vec::new(),
+        }
+    }
+
+    pub fn on_tick(&mut self, tick: &Tick) {
+        match self.lows.iter_mut().find(|(m, _)| m == &tick.mint) {
+            Some((_, low)) => {
+                if tick.price < *low {
+                    *low = tick.price;
+                }
+            }
+            None => self.lows.push((tick.mint.clone(), tick.price)),
+        }
+    }
+
+    pub fn decide(&mut self, tick: &Tick) -> Option<Intent> {
+        if self.fired.iter().any(|m| m == &tick.mint) {
+            return None;
+        }
+        let low = self
+            .lows
+            .iter()
+            .find(|(m, _)| m == &tick.mint)
+            .map(|(_, l)| *l)?;
+        if low <= 0 {
+            return None;
+        }
+        let move_bps = bps_floor(tick.price, low);
+        if move_bps < self.threshold_bps {
+            return None;
+        }
+        self.fired.push(tick.mint.clone());
+        Some(Intent {
+            strategy_id: "momentum_breakout".to_string(),
+            mint: tick.mint.clone(),
+            size: self.size_lamports,
+            reason: format!(
+                "breakout {}bps >= {}bps",
+                move_bps, self.threshold_bps
+            ),
+        })
+    }
+}

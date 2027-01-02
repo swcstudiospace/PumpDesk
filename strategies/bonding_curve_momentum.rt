@@ -1,0 +1,46 @@
+// bonding_curve_momentum — port of BondingCurveMomentumStrategy in
+// src/pumpgrok/strategies/flow.py (one window).
+//
+// Observed: curve_progress present and < 1. Signal:
+// bps = int((Decimal(str(end)) - Decimal(str(start))) * 10000) over the
+// retained history (exact decimal arithmetic on the literal text,
+// truncation toward zero — see common::dec_diff_bps); fires when
+// bps >= progress_bps with reason "curve advanced {bps}bps".
+
+use crate::common::{dec_diff_bps, Intent, Tick, WindowState};
+
+pub struct BondingCurveMomentum {
+    progress_bps: i64,
+    state: WindowState,
+}
+
+impl BondingCurveMomentum {
+    pub fn new(window_seconds: i64, progress_bps: i64) -> BondingCurveMomentum {
+        BondingCurveMomentum {
+            progress_bps,
+            state: WindowState::new(window_seconds, 1),
+        }
+    }
+
+    pub fn on_tick(&mut self, tick: &Tick) {
+        let observed = tick.curve.is_some() && tick.curve_f64 < 1.0;
+        self.state.on_tick(tick, observed, false);
+    }
+
+    pub fn decide(&mut self, tick: &Tick) -> Option<Intent> {
+        let history = self.state.decide_history(tick)?;
+        let start = history[0].curve?;
+        let end = history[history.len() - 1].curve?;
+        let bps = dec_diff_bps(end, start);
+        if bps < self.progress_bps {
+            return None;
+        }
+        self.state.mark_fired(&tick.mint);
+        Some(Intent {
+            strategy_id: "bonding_curve_momentum".to_string(),
+            mint: tick.mint.clone(),
+            size: 1_000_000,
+            reason: format!("curve advanced {}bps", bps),
+        })
+    }
+}

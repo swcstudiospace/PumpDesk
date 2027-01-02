@@ -1,0 +1,28 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite Wave 3 unblocked in main chat 2027-01-02 17:52 AEDT)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u3.3-strategies-ownership",
+  "claims": [
+    {
+      "claim": "ownership.yaml gains exactly one rule, strategies/** owned by bot-02-risk, inserted before the receipts section (after the general suffix rules, so it also governs strategies/build.sh, which the **/*.sh suffix rule would otherwise give to bot-00-chief). No existing rule is changed or removed. This precursor exists because the G-1 gate judges every PR against the BASE ref's ownership.yaml (the gates workflow overlays the manifest from origin/main): the U3.3 strategy ports (PR bot-02-risk/u3.3-rattle-strategies) introduce the .rt extension and the strategies/ tree, which the base manifest does not own, so the rule must land on main before that PR can pass G-1.",
+      "evidence_command_index": 0
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "uv run python ci/gates/check_ownership.py --validate-manifest",
+      "exit_code": 0,
+      "note": "G-1 manifest OK \u2014 10 bots, 198 rules; 2248 tracked path(s), each with one declared owner (count unchanged: the new rule covers only paths the U3.3 PR adds)."
+    },
+    {
+      "cmd": "git diff origin/main...HEAD --stat",
+      "exit_code": 0,
+      "note": "The whole change is two files: ownership.yaml (one rule added, nothing else touched) and this receipt."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W3 U3.3 precursor: declare bot-02-risk ownership of strategies/** so the Rattle strategy ports can pass gate G-1",
+  "task_id": "pumpdesk-w3-u33-strategies-ownership",
+  "unverified": [
+    "The U3.3 strategy PR's G-1 result can only be observed after this precursor merges to main and that PR's checks re-run; at the time of this receipt the precursor itself is the change under gate review."
+  ]
+}

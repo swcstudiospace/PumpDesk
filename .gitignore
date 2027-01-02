@@ -20,3 +20,6 @@ prompts-assembled/*.xml.tmp
 coverage.xml
 
 /target/
+
+# U3.3: compiled Rattle strategy host (built by strategies/build.sh)
+strategies/pd-strategies

@@ -1,0 +1,55 @@
+// trade_flow_imbalance — port of TradeFlowImbalanceStrategy in
+// src/pumpgrok/strategies/flow.py (one window).
+//
+// Observed: both trade amounts present. Signal: over ticks with
+// ts > last_ts - window, bps = (buy - sell) * 10000 // (buy + sell)
+// (floor division); no buys at all means no signal. Fires when
+// bps >= imbalance_bps with reason "buy imbalance {bps}bps".
+
+use crate::common::{floor_div, Intent, Tick, WindowState};
+
+pub struct TradeFlowImbalance {
+    imbalance_bps: i64,
+    state: WindowState,
+}
+
+impl TradeFlowImbalance {
+    pub fn new(window_seconds: i64, imbalance_bps: i64) -> TradeFlowImbalance {
+        TradeFlowImbalance {
+            imbalance_bps,
+            state: WindowState::new(window_seconds, 1),
+        }
+    }
+
+    pub fn on_tick(&mut self, tick: &Tick) {
+        let observed = tick.buy.is_some() && tick.sell.is_some();
+        self.state.on_tick(tick, observed, false);
+    }
+
+    pub fn decide(&mut self, tick: &Tick) -> Option<Intent> {
+        let history = self.state.decide_history(tick)?;
+        let cutoff = history[history.len() - 1].ts - self.state.window;
+        let mut buy: i128 = 0;
+        let mut sell: i128 = 0;
+        for point in &history {
+            if point.ts > cutoff {
+                buy += point.buy.unwrap_or(0) as i128;
+                sell += point.sell.unwrap_or(0) as i128;
+            }
+        }
+        if buy == 0 {
+            return None;
+        }
+        let bps = floor_div((buy - sell) * 10_000, buy + sell) as i64;
+        if bps < self.imbalance_bps {
+            return None;
+        }
+        self.state.mark_fired(&tick.mint);
+        Some(Intent {
+            strategy_id: "trade_flow_imbalance".to_string(),
+            mint: tick.mint.clone(),
+            size: 1_000_000,
+            reason: format!("buy imbalance {}bps", bps),
+        })
+    }
+}

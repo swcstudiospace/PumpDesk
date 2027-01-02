@@ -1,0 +1,56 @@
+// buyer_acceleration — port of BuyerAccelerationStrategy in
+// src/pumpgrok/strategies/flow.py (two windows).
+//
+// Observed: buyers present. _reset: the buyer count decreased versus
+// the previous tick. Signal: with midpoint = last_ts - window and
+// `middle` the last history tick at or before the midpoint,
+// extra = (last - mid) - (mid - first) over buyer counts; fires when
+// extra >= extra_buyers with reason "new buyers increased by {extra}".
+
+use crate::common::{Intent, Tick, WindowState};
+
+pub struct BuyerAcceleration {
+    extra_buyers: i64,
+    state: WindowState,
+}
+
+impl BuyerAcceleration {
+    pub fn new(window_seconds: i64, extra_buyers: i64) -> BuyerAcceleration {
+        BuyerAcceleration {
+            extra_buyers,
+            state: WindowState::new(window_seconds, 2),
+        }
+    }
+
+    pub fn on_tick(&mut self, tick: &Tick) {
+        let reset = match self.state.last_tick(&tick.mint) {
+            Some(prev) => tick.buyers.unwrap_or(0) < prev.buyers.unwrap_or(0),
+            None => false,
+        };
+        let observed = tick.buyers.is_some();
+        self.state.on_tick(tick, observed, reset);
+    }
+
+    pub fn decide(&mut self, tick: &Tick) -> Option<Intent> {
+        let history = self.state.decide_history(tick)?;
+        let midpoint = history[history.len() - 1].ts - self.state.window;
+        let middle = history.iter().rev().find(|t| t.ts <= midpoint)?;
+        let first = history[0].buyers;
+        let mid = middle.buyers;
+        let last = history[history.len() - 1].buyers;
+        if first.is_none() || mid.is_none() || last.is_none() {
+            return None;
+        }
+        let extra = (last.unwrap() - mid.unwrap()) - (mid.unwrap() - first.unwrap());
+        if extra < self.extra_buyers {
+            return None;
+        }
+        self.state.mark_fired(&tick.mint);
+        Some(Intent {
+            strategy_id: "buyer_acceleration".to_string(),
+            mint: tick.mint.clone(),
+            size: 1_000_000,
+            reason: format!("new buyers increased by {}", extra),
+        })
+    }
+}

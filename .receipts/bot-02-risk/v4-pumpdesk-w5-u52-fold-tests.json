@@ -1,0 +1,16 @@
+{
+  "approved_by": "self-attested",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/w5-u52-fold-tests",
+  "task": "PUMPDESK W5 U5.2: byte-identity tests for the incremental fold_ledger",
+  "task_id": "PUMPDESK-w5-u52-tests",
+  "commands": [
+    {"cmd": "uv run pytest tests/supervisor/test_fold_ledger_incremental.py -q", "exit_code": 0, "note": "4 passed on origin/main with PR #317 merged"},
+    {"cmd": "uv run pytest tests/supervisor/test_fold_ledger_incremental.py -q (against pre-#317 supervisor.py)", "exit_code": 1, "note": "the repeat-fold test fails pre-change (2 head-row reads per call), as a pre-change failure should; the other three pass (pure identity)"}
+  ],
+  "claims": [
+    {"claim": "fold_ledger state is byte-identical to a fresh genesis fold across interleaved appends", "evidence_command_index": 0},
+    {"claim": "a repeat fold folds only appended rows (at most one head-row read)", "evidence_command_index": 0}
+  ],
+  "unverified": []
+}

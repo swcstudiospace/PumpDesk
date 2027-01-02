@@ -1,0 +1,27 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite Wave 2 unblocked in main chat 2027-01-02 15:14 AEDT)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/ownership-rust",
+  "claims": [
+    {
+      "claim": "ownership.yaml declares exactly one owner for the new Rust paths the Wave 2 rewrite adds: **/*.rs and Cargo.lock resolve to bot-02-risk (RISK owns the safety core, the ledger and the manifest itself). No other rule changes.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "This manifest-first PR is required because the Quality Gates judge a PR with the base ref ownership manifest: a crate PR cannot supply the rules that judge its own new file types.",
+      "evidence_command_index": 0
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "python3 ci/gates/check_ownership.py --validate-manifest",
+      "exit_code": 0,
+      "note": "G-1 manifest OK — 10 bots, 197 rules; 2206 tracked path(s), each with one declared owner (run on Texas in the scratch clone)."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W2: G-1 ownership for Rust sources and Cargo.lock (manifest-first)",
+  "task_id": "pumpdesk-w2-ownership-rust",
+  "unverified": [
+    "CI runs the canonical gate suite on the PR; the local run covers G-1 only."
+  ]
+}

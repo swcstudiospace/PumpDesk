@@ -1,0 +1,36 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite Wave 2 unblocked in main chat 2027-01-02 15:14 AEDT)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u2.3-pd-replay",
+  "claims": [
+    {
+      "claim": "pd-replay loads manifest.json + events.jsonl + feed.jsonl + gaps.jsonl datasets with sha256 verification of every manifest-listed file, and its runner is a pure function of the dataset bytes: two runs of the in-repo tests/fixtures/replay/flow tick fixture are byte-identical (asserted in CI).",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "Window-1 reproduction, measured not assumed: both recorded HaltSet rows reproduce through pd-ledger fold + pd-core evaluate_halts (daily_loss first predicted at seq 6327 on 2026-12-05, recorded 6383; drawdown first predicted at seq 11340 on 2026-12-08, recorded 11346; the harness evaluates at every event boundary, the old engine at order cycles). The pd-core streaming ExecErrorsBreaker trips 10 times on the recorded reject series; the recorded 15 BreakerTripped rows are 7 distinct 3-in-10min reject clusters (the old BreakerSet.refresh re-appended trip rows for one cluster on successive cycles). All figures are pinned in the reproduce test from the measured run.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "The in-repo derived subset fixture (tests/fixtures/replay/window1-subset: the two HaltSet windows plus every OrderRejected/Breaker/Halt row, 4320 rows, identifiers anonymised with aliases per the flow-fixture precedent so the G-3 secrets gate passes) loads, digest-verifies and replays deterministically; the 17 MB ledger itself is never committed.",
+      "evidence_command_index": 0
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "cargo test --workspace",
+      "exit_code": 0,
+      "note": "pd-replay: ts/dataset/runner unit tests, flow byte-identity test, subset fixture test and the window-1 reproduction test all pass (window-1 test runs against the staged out-of-repo fixture and skips in CI)."
+    },
+    {
+      "cmd": "cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all -- --check",
+      "exit_code": 0,
+      "note": "Clean on Texas in the scratch clone."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W2 U2.3: pd-replay dataset loader, deterministic runner, window-1 halt/breaker reproduction",
+  "task_id": "pumpdesk-w2-u23-pd-replay",
+  "unverified": [
+    "Breaker reproduction is reported as measured (10 streaming trips, 7 distinct clusters vs 15 recorded rows) rather than forced to the recorded row count; the divergence mechanism is documented in the report and the PR body."
+  ]
+}

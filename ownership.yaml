@@ -61,6 +61,10 @@ ownership:
     owner: bot-02-risk
   - pattern: "**/*.toml"
     owner: bot-02-risk
+  - pattern: "**/*.rs"
+    owner: bot-02-risk
+  - pattern: "Cargo.lock"
+    owner: bot-02-risk
   - pattern: "**/*.json"
     owner: bot-02-risk
   - pattern: "**/*.jsonl"
@@ -334,6 +338,8 @@ ownership:
   - pattern: "tools/**"
     owner: bot-02-risk
   - pattern: "vendor/**"
+    owner: bot-02-risk
+  - pattern: "deploy/**"
     owner: bot-02-risk
 
   # --- Tests follow the module they pin (R36) ------------------------------

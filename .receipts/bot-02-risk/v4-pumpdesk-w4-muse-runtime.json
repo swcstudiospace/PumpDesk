@@ -1,0 +1,92 @@
+{
+  "approved_by": "human:Ove (main chat 2026-12-31, board card run Card 26 continuation: Wave 4 seated after W3 landed, paper-first as commissioned)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/w4-muse-runtime",
+  "claims": [
+    {
+      "claim": "U4.1: deploy/systemd/user/pumpgrok-paper-run.service is the supervised paper runtime's user unit \u2014 no [Install] section (it cannot be enabled, so nothing starts it at boot or login), Restart=no (a stopped, finished or failed run is never resurrected \u2014 the 2026-12-22 guardian-hook resurrection is the recorded failure this posture is designed against), no timer or watcher ships with it, CPUQuota=100%, MemoryHigh=768M, MemoryMax=1G, TasksMax=128, StateDirectory/LogsDirectory name the bounded state and log locations, TimeoutStopSec=45. The posture is regression-locked by tests/runtime/test_units.py, which parses the shipped unit text.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "U4.2: pumpgrok.runtime.config carries the operational configuration (steps, seconds, tick pacing, memory/CPU/disk bounds, state and log locations) sized to the Muse machine (~1.5 vCPU, ~8 GiB per the Wave 1 census), environment-overridable under PUMPGROK_RUNTIME__*, validated fail-closed (non-positive bounds and unknown strategy ids are configuration errors naming the field). Safety parameters are NOT configuration here: the runner builds the risk budget from its coded defaults and wires no exemption switches. The runner reconciles the paper ledger before any strategy work \u2014 LedgerStore.verify() runs first, and a chain that does not verify refuses the run (exit 2, status FAILED, cause named, nothing appended), proven by tests/runtime/test_runner.py::test_failed_reconcile_refuses_the_run against a forged-hash row (the ledger table itself refuses UPDATEs via append-only triggers).",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "U4.2 bounds enforced at tick boundaries: max_steps slices the tape before the session is constructed; max_seconds and the state-directory disk cap trip the session's stop gate with the cause recorded (bound: max_seconds exceeded / bound: state directory disk cap exceeded); an operator stop (SIGTERM/SIGINT, what systemctl stop sends) drains the same way with cause 'operator stop'. tests/runtime/test_runner.py covers the step bound, the deadline bound and the operator stop.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "U4.3: pumpgrok.runtime.status is the one status surface \u2014 the runner is the single writer of status.json (atomic replace); the surface answers runtime state (STOPPED/STARTING/RUNNING/DEGRADED/STOPPING/FAILED), the paper-active strategy, steps/fills/refusals, per-source Health/Freshness in the frozen Wave 2 protocol shapes (serialised as served, no second vocabulary), the last halt and its cause (folded from the ledger through the same stop_state readers the session uses), and measured resource usage (getrusage and /proc, never estimated) against the configured bounds. A recorded RUNNING whose process is gone renders as FAILED with the discrepancy named \u2014 a dead run is never presented as running (tests/runtime/test_status.py).",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "The Wave 3 paper session gained exactly one backwards-compatible addition: an optional on_step callback consulted at each tick boundary (returning true stops the session cleanly with SessionResult.stopped set) \u2014 the drain mechanism the supervisor's stop gate and bounds enforcement compose with. Default behaviour is unchanged; the full Wave 3 strategy suite passes unmodified (tests/strategies, 33 passed) alongside the new hook's own test.",
+      "evidence_command_index": 1
+    },
+    {
+      "claim": "Boundaries held: paper-first throughout; the diff contains no file under src/pumpgrok/execution/live or services/desk-signer (verified by git diff --stat, empty); the runner drives the Wave 3 paper session over a recorded corpus through the frozen DataSource protocol and never imports the live execution path; keyless only; no fixtures committed (the tape corpus is operator-supplied state, not repository content).",
+      "evidence_command_index": 2
+    },
+    {
+      "claim": "Review round 1 (the incumbent fix loop's commits 6512217c + 8e19e731 on this branch) is dispositioned by the originating session: its four fixes were verified correct and kept \u2014 a source reporting HealthStatus.DOWN now refuses the tape build (previously only PAUSED/STALE were gated); float configuration fields reject NaN/inf; /proc/<pid>/stat parsing handles comm values containing spaces/parens; status snapshot reads validate field types and fail closed. Its three complexity-lint errors (C901 x2, PLR0911) were fixed by extraction without changing behaviour, and the suites re-ran green.",
+      "evidence_command_index": 1
+    },
+    {
+      "claim": "CI round 2 disposition (originating session): the make-check job's two safety-guard failures are fixed in code, not in the guards \u2014 tests/safety/test_no_direct_time.py (INV-S-13) and test_static_guards.py ban the time module and wall-clock reads outside replay/clock.py, and the runner now takes all time from an injected pumpgrok.replay.clock.Clock (WallClock by default): timestamps via clock.utc_iso(), the deadline via clock.monotonic(), and tick pacing via the stop gate's Event.wait, which also wakes the run the moment an operator stop lands. Both guard suites pass unmodified, as do the runtime/strategies/supervisor/cli/ledger suites. The review leg's verdict on the pre-refactor head was a genuine 5/5 (0 findings, driver 5/5, PR comment by muse-code-review[bot]); the refactor changes no behaviour the verdict covered.",
+      "evidence_command_index": 1
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "uv run pytest tests/runtime -q",
+      "exit_code": 0,
+      "note": "21 passed \u2014 config defaults/validation/env, runner reconcile refusal + bounds + operator stop + halt latch + tape refusals, status surface incl. dead-process correction, unit posture locks."
+    },
+    {
+      "cmd": "uv run pytest tests/strategies -q",
+      "exit_code": 0,
+      "note": "33 passed \u2014 the Wave 3 suite unmodified, incl. the sessions the on_step addition touches."
+    },
+    {
+      "cmd": "uv run pytest tests/supervisor tests/cli tests/ledger -q",
+      "exit_code": 0,
+      "note": "359 passed (137 + 79 + 123 across the three trees) \u2014 neighbouring suites unaffected by the paper_session addition."
+    },
+    {
+      "cmd": "uv run ruff check src/pumpgrok/runtime src/pumpgrok/strategies/paper_session.py tests/runtime && uv run ruff format --check (same paths) && uv run mypy --strict src/pumpgrok/runtime src/pumpgrok/strategies/paper_session.py",
+      "exit_code": 0,
+      "note": "Ruff clean after format; mypy --strict: no issues found in 6 source files."
+    },
+    {
+      "cmd": "uv run pytest tests/runtime tests/strategies -q (post-review-fix)",
+      "exit_code": 0,
+      "note": "All tests pass, 0 failures, including the review round's added runner tests; ruff + format + mypy --strict re-verified clean after the complexity fix-up."
+    },
+    {
+      "cmd": "uv run pytest tests/safety tests/runtime tests/strategies tests/supervisor tests/cli tests/ledger -q (post-clock-refactor)",
+      "exit_code": 0,
+      "note": "All suites pass, 0 failures \u2014 including both safety-guard suites that failed in CI; ruff + format + mypy --strict re-verified clean."
+    },
+    {
+      "cmd": "git diff origin/main --stat -- src/pumpgrok/execution/live services/desk-signer",
+      "exit_code": 0,
+      "note": "Empty \u2014 the live path and the signer service are untouched by this PR."
+    },
+    {
+      "cmd": "python3 -P ci/gates/run_all.py --bot bot-02-risk --base origin/main --receipt .receipts/bot-02-risk/v4-pumpdesk-w4-muse-runtime.json --strict",
+      "exit_code": 0,
+      "note": "G-1..G-8 pass on the committed diff (run after this receipt was committed, per the wave pattern)."
+    },
+    {
+      "cmd": "git push -u origin bot-02-risk/w4-muse-runtime && gh pr create (Wave 4 RISK)",
+      "exit_code": 0,
+      "note": "Branch pushed; PR opened against main; merge only on fully green CI per this commission's gate variation (Muse Code Actions skipped as the merge gate, review leg runs and is recorded)."
+    }
+  ],
+  "task": "Pumpgrok WEB3 upgrade Wave 4 \u2014 Muse-machine runtime: systemd user units (U4.1), supervisor configuration + bounds with ledger-first reconcile (U4.2), one status surface (U4.3)",
+  "task_id": "v4-pumpdesk-w4-muse-runtime",
+  "unverified": [
+    "Full make check not run end-to-end locally (the Texas host is heavily loaded; targeted suites + strict static gates run instead). CI runs the canonical suite on the PR and is the deciding run.",
+    "The start-run-stop proof on the Muse machine runs post-merge from the merged main deployment (~/pumpgrok-runtime) \u2014 systemctl --user status/journal for the window and the post-stop process sweep are recorded in the programme record, not claimed by this PR."
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite Wave 2 unblocked in main chat 2027-01-02 15:14 AEDT)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u2.4-pd-feed",
+  "claims": [
+    {
+      "claim": "pd-feed implements the PRD section 3 datasource layer: MarketEvent provenance schema, the datafeed/readonly.py boundary ported (TLS-only, no userinfo, no query string, key-bearing values refused, method allowlists enforced before transport), adapters portal_ws (subscribe-only), solana_rpc (primary + publicnode failover, allowlisted methods only, slot from getAccountInfo context), jupiter_quote (QUOTE-ONLY: no swap execution, no wallet, no keys anywhere), and a recorder writing the live_recorder dataset format sealed through the pd-replay loader.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "pumpfun_rest ships only as a feature-gated stub recording the HTTP 530 probe evidence (W1 2027-01-01 and W2 2027-01-02 probes of https://frontend-api.pump.fun/coins); it performs no network call and pricing never depends on it (PRD R-6). New dependencies (ureq 2, tungstenite 0.24, url 2) were fetch-verified first in the throwaway probe crate /data/dev/scratch/pd-probe.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "A 10-minute paper recording session against the live public feeds produced the sealed dataset session-2027-01-02 (out-of-repo at /data/dev/scratch/pumpdesk-actuarial-rewrite-2027-01-02/recordings/session-2027-01-02): 226 events, 226 feed frames (112 portal frames, 114 RPC slot polls), window 2027-01-02T04:59:09Z..05:09:06Z; the sealed dataset loads through pd-replay and replays byte-identically across runs and reloads (15,703 output bytes). This is the seed of the second independent dataset (R-7).",
+      "evidence_command_index": 1
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "cargo test -p pd-feed (and cargo test -p pd-feed --features pumpfun-rest)",
+      "exit_code": 0,
+      "note": "9 tests pass: boundary accept/refuse sets, method allowlists, recorder seal + replay roundtrip, adapter endpoint validation, MarketEvent hash."
+    },
+    {
+      "cmd": "pd-feed-record --out recordings/session-2027-01-02 --secs 600, then pd-replay load + two run_replay passes compared byte-for-byte",
+      "exit_code": 0,
+      "note": "Sealed dataset replays deterministically; verification was run as a temporary test against the sealed directory and removed after passing."
+    },
+    {
+      "cmd": "cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all -- --check",
+      "exit_code": 0,
+      "note": "Clean on Texas in the scratch clone."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W2 U2.4: pd-feed adapters, read-only boundary, recorder, 10-minute paper recording session",
+  "task_id": "pumpdesk-w2-u24-pd-feed",
+  "unverified": [
+    "The sealed recording dataset lives out-of-repo under the scratch recordings directory (datasets are runtime artefacts, not source); its manifest and counts are recorded in this receipt and the PR body."
+  ]
+}

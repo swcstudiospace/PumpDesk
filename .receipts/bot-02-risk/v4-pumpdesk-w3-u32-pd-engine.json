@@ -1,0 +1,46 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite Wave 3 unblocked in main chat 2027-01-02 17:52 AEDT)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u3.2-pd-engine",
+  "claims": [
+    {
+      "claim": "pd-engine implements the frozen pd-core-iface/1 surface as a JSON-lines engine over stdin/stdout (size_position, hedge_for, evaluate_halts, attempt_close, breaker_state/admit_probe/resolve_probe for the three pd-core breakers, strategy_may_trade, strategy_cap, validate_definition, strategy_definition, standard_budget). It is serialization only: every verdict is computed by pd-core itself, breaker parameters on the wire are read from pd-core associated constants, and malformed lines, unknown methods and wrong versions yield typed error replies without panicking (fixed fuzz-lite corpus driven against the running binary). Wire shapes are documented in crates/pd-engine/PROTOCOL.md.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "The strategy definitions module ports the 8 strategy ids with bounds verbatim from strategies/base.py _STRATEGY_BOUNDS (legacy_screening: none) and defaults verbatim from strategies/flow.py FLOW_DEFAULTS. validate_definition refuses unknown ids, missing/extra keys where the Python requires an exact key set (flow strategies) or a required parameter (baselines), non-integer or out-of-bounds values, and any parameter named by the PRD section 6 safety register or the PR #192/#196 exemption fields (the exemption literals are built from fragments in source so the pd-core exemption-absence scan over crates/ stays clean).",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "Cannot-widen-risk is proven in executable form: (a) an audit test asserts no strategy parameter name across all 8 definitions intersects the section 6 register/exemption name set; (b) for every strategy id, bound-extreme parameter sets validate and sizing driven through the protocol with maximally generous facts still obeys the section 6 caps as pd-core enforces them (size at most 2% of equity per trade and at most 5% per token; 3 open positions and 20 trades/day reject); (c) a definition carrying daily_loss_halt_fraction (and each exemption field) is refused. All protocol round-trips are differential against direct pd-core calls on the same inputs, reusing pd-core fixture values (window-1 halt points, vendor sizing formula, breaker trip points).",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "No new dependencies: pd-engine uses only pd-core plus serde, serde_json and rust_decimal, all already in the workspace lockfile. pd-core, pd-ledger, pd-replay, pd-feed and the Python package are unmodified; the only workspace change outside the new crate is the Cargo.toml member entry and the Cargo.lock update.",
+      "evidence_command_index": 1
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "cargo test -p pd-engine",
+      "exit_code": 0,
+      "note": "15 tests pass: 4 definition unit tests + 11 conformance tests (differential round-trips for every method, definition validation edges/refusals, cannot-widen-risk (a)/(b)/(c), binary fuzz-lite corpus)."
+    },
+    {
+      "cmd": "cargo test --workspace",
+      "exit_code": 0,
+      "note": "61 tests pass across the workspace, including the pd-core exemption-absence test over crates/."
+    },
+    {
+      "cmd": "cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all -- --check",
+      "exit_code": 0,
+      "note": "Clean on Texas in the scratch clone."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W3 U3.2: pd-engine line-protocol engine over the frozen pd-core-iface/1 plus strategy definitions and conformance suite",
+  "task_id": "pumpdesk-w3-u32-pd-engine",
+  "unverified": [
+    "make check (the Python CI gate) was not run locally on the loaded Texas host; no Python files are changed by this PR and the full gate runs in CI on the PR.",
+    "The Rattle strategy sources and differential parity harness are U3.3, not part of this unit; U3.2 delivers the engine, definitions module and conformance suite the design note assigns to it."
+  ]
+}

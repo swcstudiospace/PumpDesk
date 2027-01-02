@@ -1,0 +1,41 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite Wave 2 unblocked in main chat 2027-01-02 15:14 AEDT)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u2.1-pd-ledger",
+  "claims": [
+    {
+      "claim": "crates/pd-ledger is a faithful Rust port of the old ledger: the DDL is verbatim from src/pumpgrok/ledger/store.py, the hash chain is sha256 over canonical JSON (sorted keys, separators (comma, colon), floats forbidden, genesis prev_hash = 64 zeros), and the fold ports ledger/reducer.py including day-rollover counter resets, daily_loss halt self-clear at rollover and the partial-fill mark logic (with i128 intermediates where Python relies on big ints).",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "The window-1 qualification holds: folding the staged window-1 ledger (20,297 events, sha256 8bccf6f84833aab7facce21b589beabde6ac1c44d592333fe32e0bb1e14276a4, held out-of-repo) reproduces 399 opened / 398 closed / 797 fills and verify() passes the full hash chain.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "CI gains a self-contained rust job (cargo build, cargo test, cargo clippy -- -D warnings, cargo fmt --check); the Python check job and its base-ref overlay are untouched, and no live-order, wallet or signing code path exists in the crate (paper only).",
+      "evidence_command_index": 1
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "cargo test --workspace (PATH includes ~/.cargo/bin; PD window-1 fixture staged at /data/dev/scratch/pumpdesk-actuarial-rewrite-2027-01-02/fixtures/window-1/ledger.sqlite)",
+      "exit_code": 0,
+      "note": "8 unit tests + window1_fold_and_chain integration test pass; the window-1 test asserts count == 20297, opened 399, closed 398, fills 797 and a full verify()."
+    },
+    {
+      "cmd": "cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all -- --check",
+      "exit_code": 0,
+      "note": "Both clean on Texas in the scratch clone."
+    },
+    {
+      "cmd": "python3 ci/gates/run_all.py --bot bot-02-risk --base origin/main --receipt .receipts/bot-02-risk/v4-pumpdesk-w2-u21-pd-ledger.json --strict",
+      "exit_code": 0,
+      "note": "G-1..G-7 pass locally (G-8 idle-grok is a local-environment artefact and is not part of gates.yml; CI runs it under the check job)."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W2 U2.1: pd-ledger hash-chained SQLite ledger + fold, Rust workspace and CI job",
+  "task_id": "pumpdesk-w2-u21-pd-ledger",
+  "unverified": [
+    "The window-1 sqlite fixture is deliberately not committed (17 MB); in CI the window-1 test skips when the fixture is absent. The staged Texas run is the evidence."
+  ]
+}

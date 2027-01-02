@@ -586,6 +586,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pd-engine"
+version = "0.1.0"
+dependencies = [
+ "pd-core",
+ "rust_decimal",
+ "rust_decimal_macros",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pd-feed"
 version = "0.1.0"
 dependencies = [

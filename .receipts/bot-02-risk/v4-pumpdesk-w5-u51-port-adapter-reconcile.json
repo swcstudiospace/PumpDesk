@@ -1,0 +1,41 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite, Wave 5 continuation of the 2027-01-02 commission)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u5.1-port-adapter-reconcile",
+  "claims": [
+    {
+      "claim": "PdFleet.Halts.inputs/2 sent halt_reason as nil; the real pd-engine replies invalid_params (param halt_reason must be a string) for a JSON null, so under the Port adapter every bot reconcile failed and bots stayed inert. The inputs now send an empty string, matching pd-engine absent-parameter handling.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "PdFleet.Engine.adapter/0 now defaults to PdFleet.Engine.Port when engine_command is configured and no explicit engine_adapter is set, so the operator-guide deployment path (set the command alone) actually drives the real binary instead of silently leaving bots on the Stub. Explicit adapter settings still win; no command still defaults to the Stub.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "End-to-end proof against the compiled pd-engine binary: with only engine_command set, adapter resolved to Port, a bot reconciled to ready and a buy intent produced a paper_fill of 200000000 lamports (2 percent of the 10 SOL paper equity) sized by the real engine.",
+      "evidence_command_index": 1
+    },
+    {
+      "claim": "A regression test in kill_switch_test.exs asserts halt inputs carry a binary halt_reason and round-trip through PdFleet.Json; the full fleet suite is green.",
+      "evidence_command_index": 0
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "cd apps/pd_fleet && mix test",
+      "exit_code": 0,
+      "note": "17 tests, 0 failures (16 W4 tests plus the new halt_reason regression test)."
+    },
+    {
+      "cmd": "cd apps/pd_fleet && mix run --no-start diag2.exs (only engine_command set to target/release/pd-engine)",
+      "exit_code": 0,
+      "note": "adapter PdFleet.Engine.Port; bot reconciled ready; paper_fill size_lamports 200000000 via the real pd-engine binary."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W5 U5.1 fix: Port engine adapter reconcile (halt_reason nil rejected by pd-engine; adapter default when engine_command set)",
+  "task_id": "pumpdesk-w5-u51-port-adapter-reconcile",
+  "unverified": [
+    "CI on the PR (gates + Python suite) not yet observed at receipt time; no Python or Rust files change in this PR.",
+    "The W5 supervised paper run uses this fixed tree from the scratch clone; the PR is opened for the coordinator to merge before canonical reconcile."
+  ]
+}

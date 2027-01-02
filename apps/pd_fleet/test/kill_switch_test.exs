@@ -68,6 +68,17 @@ defmodule PdFleet.KillSwitchTest do
              PdFleet.KillSwitch.clear(approval, "operator-ove")
   end
 
+
+  test "halt inputs carry a string halt_reason the real pd-engine accepts" do
+    # Regression (W5 U5.1): PdFleet.Halts.inputs/2 sent halt_reason as
+    # nil; the Stub tolerated it but the real pd-engine replies
+    # invalid_params ("param halt_reason must be a string"), so every
+    # bot reconciled inert under the Port adapter.
+    inputs = PdFleet.Halts.inputs([], %{equity_lamports: 1_000_000_000})
+    assert is_binary(inputs["halt_reason"])
+    assert {:ok, _} = PdFleet.Json.decode(PdFleet.Json.encode(inputs))
+  end
+
   test "daily-loss halt self-clears at UTC rollover; human halt persists" do
     yesterday =
       DateTime.utc_now()

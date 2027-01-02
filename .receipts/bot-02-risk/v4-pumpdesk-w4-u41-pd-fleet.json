@@ -1,0 +1,47 @@
+{
+  "approved_by": "human:Ove (PumpDesk actuarial rewrite, Wave 4 continuation of the 2027-01-02 commission)",
+  "bot": "bot-02-risk",
+  "branch": "bot-02-risk/u4.1-pd-fleet",
+  "claims": [
+    {
+      "claim": "apps/pd_fleet is an Elixir/OTP application with no hex dependencies: PdFleet.BotSupervisor runs a DynamicSupervisor with one child per bot and a bounded restart policy (a bot crashing 3 times in 60 seconds is suspended, flagged with a BotSuspended ledger event, and not restarted). PdFleet.Bot emits order intents and records a paper fill from the engine sizing reply; it holds no credentials and computes no safety verdict itself.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "Reconcile-before-action is implemented in PdFleet.Bot: a bot starts in :reconciling, folds the ledger, rebuilds paper positions, asks the engine to evaluate halts, and moves to :ready or stays :inert with a recorded reason. The kill-mid-position drill shows a BotReconciled ledger event after the kill and before the next fill, with the pre-kill position present in the fold after restart. The node-restart drill runs with a file-backed ledger and shows the kill latch surviving an application restart, with the restarted bot inert while latched.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "The kill switch is a fleet primitive in PdFleet.KillSwitch, porting risk/killswitch.py semantics: latching blocks intents from a ready bot, clearing is refused for a seat-shaped clearer and for a missing or consumed approval, and a human clear with a recorded one-time ApprovalGranted consumes that approval and appends KillSwitchCleared. PdFleet.Halts keeps a daily-loss halt active on its UTC day and inactive after rollover, while a human halt stays active until its clear event.",
+      "evidence_command_index": 0
+    },
+    {
+      "claim": "The engine boundary is PdFleet.Engine with two adapters behind one call surface: Port (spawns the pd-engine binary, JSON lines, pd-core-iface/1 framing) and Stub (in-process mirror of the protocol replies, used by the test suite). The application tree contains no auto-start watcher; PdFleet.Operator is the operator-started entry point.",
+      "evidence_command_index": 1
+    }
+  ],
+  "commands": [
+    {
+      "cmd": "cd apps/pd_fleet && mix test",
+      "exit_code": 0,
+      "note": "5 tests, 0 failures (run twice with the same result): kill-mid-position drill, node-restart drill, crash-loop suspension drill, kill-switch latch/clear test, halt rollover test."
+    },
+    {
+      "cmd": "cd apps/pd_fleet && mix format --check-formatted",
+      "exit_code": 0,
+      "note": "Formatter clean after mix format was applied to the new tree."
+    },
+    {
+      "cmd": "uv run python ci/gates/check_ownership.py --validate-manifest && uv run python ci/gates/check_secrets.py --base origin/main && uv run python ci/gates/check_contracts.py --base origin/main && uv run python ci/gates/check_desk_integrity.py --repo .",
+      "exit_code": 0,
+      "note": "G-1 manifest OK (199 rules, includes the apps/** rule from the stacked precursor branch); G-3 PASS; G-4 PASS; G-7 PASS."
+    }
+  ],
+  "task": "PumpDesk actuarial rewrite W4 U4.1: apps/pd_fleet supervision, reconcile-before-action, kill switch",
+  "task_id": "pumpdesk-w4-u41-pd-fleet",
+  "unverified": [
+    "G-1 path ownership for apps/** in CI depends on the precursor PR #331 (bot-02-risk/u4-ownership) merging to main first, because CI overlays the base ref ownership.yaml; merge order is #331 before this PR.",
+    "The Port engine adapter was not exercised against a compiled pd-engine binary in mix test; the suite drives the Stub adapter, and pd-engine conformance is proven in crates/pd-engine tests.",
+    "make check (the Python CI suite) was not run locally; no Python files change in this PR and the suite runs in CI."
+  ]
+}

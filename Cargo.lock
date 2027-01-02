@@ -385,6 +385,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "pd-replay"
+version = "0.1.0"
+dependencies = [
+ "pd-core",
+ "pd-ledger",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"

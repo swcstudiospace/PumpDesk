@@ -1,11 +1,11 @@
 [package]
-name = "pumpdesk-signer"
+name = "pd-signer"
 description = "PumpDesk 2.0 desk-signer: not built, loads no key"
-version.workspace = true
-edition.workspace = true
+version = "0.1.0"
+edition = "2024"
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+publish = false
 
 [[bin]]
 name = "desk-signer"
@@ -13,5 +13,9 @@ path = "src/main.rs"
 
 [dependencies]
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"

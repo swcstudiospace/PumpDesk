@@ -125,7 +125,7 @@ PLACEHOLDER = "your-org"
 PLACEHOLDER_SKIP_DIRS = {"docs", "var", "node_modules", "__pycache__"}
 PLACEHOLDER_SKIP_FILES = {"scripts/check.sh"}  # names the placeholder it checks for
 # Third-party and generated trees of the 2.0 builds; all gitignored.
-BUILD_OUTPUT = ("elixir/deps/", "elixir/_build/", "rust/target/")
+BUILD_OUTPUT = ("elixir/deps/", "elixir/_build/", "target/")
 
 def _walk_text_files():
     for root, dirs, files in os.walk("."):

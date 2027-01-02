@@ -1,6 +1,6 @@
 use actix_web::http::{StatusCode, header};
 use actix_web::{App, test, web};
-use pumpdesk_services::{ApiToken, MIN_TOKEN_LEN, routes};
+use pd_services::{ApiToken, MIN_TOKEN_LEN, routes};
 
 async fn status(path: &str, authorization: Option<String>) -> StatusCode {
     let token = ApiToken::parse(&"t".repeat(MIN_TOKEN_LEN)).map(web::Data::new);

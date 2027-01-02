@@ -1,10 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["crates/pd-ledger", "crates/pd-core", "crates/pd-replay", "crates/pd-feed", "crates/pd-engine"]
+members = ["crates/pd-ledger", "crates/pd-core", "crates/pd-replay", "crates/pd-feed", "crates/pd-engine", "crates/pd-services", "crates/pd-signer"]
 
 [workspace.package]
 edition = "2021"
-license = "UNLICENSED"
+license = "AGPL-3.0-only"
+repository = "https://github.com/swcstudiospace/PumpDesk"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -17,3 +18,8 @@ rust_decimal = "1"
 ureq = { version = "2", features = ["tls", "json"] }
 tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
 url = "2"
+# Default features off: the loopback interface needs no cookies or HTTP/2, and
+# those pull in crates with open advisories (cookie 0.16, h2 0.3).
+actix-web = { version = "4.25", default-features = false, features = ["macros", "unicode"] }
+env_logger = "0.11"
+subtle = "2.6"

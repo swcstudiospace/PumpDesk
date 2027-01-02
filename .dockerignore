@@ -25,7 +25,8 @@ ci/*
 contracts/*
 hermes
 # 2.0 trees are not part of the Python images.
-rust
+crates
+target
 elixir
 prompts
 prompts-assembled

@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use actix_web::middleware::Logger;
 use actix_web::{App, HttpServer, web};
-use pumpdesk_services::{ApiToken, MIN_TOKEN_LEN, routes};
+use pd_services::{ApiToken, MIN_TOKEN_LEN, routes};
 
 const DEFAULT_PORT: u16 = 4710;
 const EXIT_CONFIG: u8 = 2;

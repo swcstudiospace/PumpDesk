@@ -57,10 +57,10 @@ audit: sync      ## pip-audit against the lockfile
 	$(UV) run pip-audit -r /tmp/pumpgrok-req.txt --strict
 	$(if $(SERVICE_SRC),$(UV) export --frozen --project services/desk-signer --no-dev --no-emit-project --no-emit-package pumpgrok --format requirements-txt --no-hashes -o /tmp/pumpgrok-service-req.txt && $(UV) run pip-audit -r /tmp/pumpgrok-service-req.txt --strict,echo "services: services/desk-signer/src absent; service audit skipped")
 
-rust-check:      ## format, clippy and tests for rust/
-	cd rust && $(CARGO) fmt --all --check
-	cd rust && $(CARGO) clippy --all-targets --locked -- -D warnings
-	cd rust && $(CARGO) test --locked
+rust-check:      ## format, clippy and tests for the Cargo workspace
+	$(CARGO) fmt --all --check
+	$(CARGO) clippy --workspace --all-targets --locked -- -D warnings
+	$(CARGO) test --workspace --locked
 
 elixir-check:    ## locked deps, format, warning-free compile and tests for elixir/ (Elixir and Erlang)
 	cd elixir && $(MIX) deps.get --check-locked
@@ -69,7 +69,7 @@ elixir-check:    ## locked deps, format, warning-free compile and tests for elix
 	cd elixir && $(MIX) test
 
 native-audit:    ## cargo audit (needs cargo-audit) and the Hex audits
-	cd rust && $(CARGO) audit
+	$(CARGO) audit
 	cd elixir && $(MIX) deps.get --check-locked && $(MIX) hex.audit && $(MIX) deps.audit
 
 run-paper: sync  ## start the paper desk (foreground)

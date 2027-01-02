@@ -1,6 +1,6 @@
 change_id: pumpdesk2-core-api
 proposed_by: bot-02-risk
-surface: rust/crates/services/openapi.yaml
+surface: crates/pd-services/openapi.yaml
 surfaces: []
 breaking: false
 version: "0.1.0"

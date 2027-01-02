@@ -24,6 +24,10 @@ ci/*
 !ci/gates/**
 contracts/*
 hermes
+# 2.0 trees are not part of the Python images.
+crates
+target
+elixir
 prompts
 prompts-assembled
 rules

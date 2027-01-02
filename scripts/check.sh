@@ -124,6 +124,8 @@ for path in (
 PLACEHOLDER = "your-org"
 PLACEHOLDER_SKIP_DIRS = {"docs", "var", "node_modules", "__pycache__"}
 PLACEHOLDER_SKIP_FILES = {"scripts/check.sh"}  # names the placeholder it checks for
+# Third-party and generated trees of the 2.0 builds; all gitignored.
+BUILD_OUTPUT = ("elixir/deps/", "elixir/_build/", "target/")
 
 def _walk_text_files():
     for root, dirs, files in os.walk("."):
@@ -137,7 +139,7 @@ def _walk_text_files():
 
 placeholder_hits = set()
 for path in _walk_text_files():
-    if path in PLACEHOLDER_SKIP_FILES:
+    if path in PLACEHOLDER_SKIP_FILES or path.startswith(BUILD_OUTPUT):
         continue
     try:
         text = open(path, encoding="utf-8").read()
@@ -153,7 +155,7 @@ for path in sorted(placeholder_hits):
 # ------------------------------------------------------------------
 emoji_re = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 md_files = [p for p in glob.glob("**/*.md", recursive=True)
-            if not p.startswith(("node_modules", ".git"))]
+            if not p.startswith(("node_modules", ".git", *BUILD_OUTPUT))]
 planning_files = glob.glob(".planning/**/*.md", recursive=True)
 for path in sorted(set(md_files + planning_files)) + glob.glob("rules/*.mdc"):
     try:

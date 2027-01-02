@@ -20,6 +20,10 @@ prompts-assembled/*.xml.tmp
 coverage.xml
 
 /target/
+# PumpDesk 2.0 build output
+elixir/_build/
+elixir/deps/
+erl_crash.dump
 
 # U3.3: compiled Rattle strategy host (built by strategies/build.sh)
 strategies/pd-strategies

@@ -56,6 +56,9 @@ jobs:
 
       - name: Lint, typecheck, test, audit and drift checks
         # Canonical suite: make lint typecheck test audit test-services (the check prerequisites).
+        # The rust and elixir jobs below run the native parts with their own toolchains.
+        env:
+          NATIVE: "0"
         run: make check
 
       - name: Idle event desk makes zero Grok calls (G-8, EVT-12)
@@ -65,25 +68,40 @@ jobs:
     name: Rust workspace (build, test, clippy, fmt)
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install 1.101.0 --profile minimal --component clippy,rustfmt
+
+      - name: Format, clippy and tests
+        run: make rust-check
+
+      - name: Audit Cargo.lock
+        run: |
+          cargo install --locked cargo-audit@0.23.0
+          cargo audit
+
+  elixir:
+    name: Elixir and Erlang
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
-          components: clippy, rustfmt
+          version-file: elixir/.tool-versions
+          version-type: strict
 
-      - name: Build
-        run: cargo build --workspace
+      - name: Dependencies, format, compile and tests
+        run: make elixir-check
 
-      - name: Test
-        run: cargo test --workspace
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: Format check
-        run: cargo fmt --all -- --check
+      - name: Audit Hex dependencies
+        working-directory: elixir
+        run: mix hex.audit && mix deps.audit
 
   images:
     name: Build container images

@@ -1,6 +1,10 @@
-.PHONY: help sync lint fmt typecheck test test-services test-soak test-all cov mutation-smoke audit run-paper gateway replay report gates idle-grok prompts check doctor clean
+.PHONY: rust-check elixir-check native-audit help sync lint fmt typecheck test test-services test-soak test-all cov mutation-smoke audit run-paper gateway replay report gates idle-grok prompts check doctor clean
 
 UV ?= uv
+CARGO ?= cargo
+MIX ?= mix
+# NATIVE=0 leaves the Rust and Elixir targets out of `check`; ci.yml runs them in their own jobs.
+NATIVE ?= 1
 BOT ?= bot-00-chief
 TASK ?= $(error TASK=<task-id> is required for gates)
 REPLAY ?= tests/fixtures/replay/smoke
@@ -53,6 +57,21 @@ audit: sync      ## pip-audit against the lockfile
 	$(UV) run pip-audit -r /tmp/pumpgrok-req.txt --strict
 	$(if $(SERVICE_SRC),$(UV) export --frozen --project services/desk-signer --no-dev --no-emit-project --no-emit-package pumpgrok --format requirements-txt --no-hashes -o /tmp/pumpgrok-service-req.txt && $(UV) run pip-audit -r /tmp/pumpgrok-service-req.txt --strict,echo "services: services/desk-signer/src absent; service audit skipped")
 
+rust-check:      ## format, clippy and tests for the Cargo workspace
+	$(CARGO) fmt --all --check
+	$(CARGO) clippy --workspace --all-targets --locked -- -D warnings
+	$(CARGO) test --workspace --locked
+
+elixir-check:    ## locked deps, format, warning-free compile and tests for elixir/ (Elixir and Erlang)
+	cd elixir && $(MIX) deps.get --check-locked
+	cd elixir && $(MIX) format --check-formatted
+	cd elixir && MIX_ENV=test $(MIX) compile --warnings-as-errors
+	cd elixir && $(MIX) test
+
+native-audit:    ## cargo audit (needs cargo-audit) and the Hex audits
+	$(CARGO) audit
+	cd elixir && $(MIX) deps.get --check-locked && $(MIX) hex.audit && $(MIX) deps.audit
+
 run-paper: sync  ## start the paper desk (foreground)
 	$(UV) run pumpgrok run --mode paper
 
@@ -78,7 +97,7 @@ prompts:         ## assemble prompts and regenerate agent templates
 	ASSEMBLE_UV='$(UV)' bash scripts/assemble-prompts.sh
 	$(UV) run python scripts/generate-templates.py
 
-check: lint typecheck test test-services audit  ## everything ci.yml runs
+check: lint typecheck test test-services audit $(if $(filter 1,$(NATIVE)),rust-check elixir-check native-audit)  ## everything ci.yml runs
 	ASSEMBLE_UV='$(UV)' bash scripts/assemble-prompts.sh --check
 	$(UV) run python scripts/generate-templates.py --check
 	$(UV) run python scripts/generate-event-schemas.py --check

@@ -61,6 +61,10 @@ ownership:
     owner: bot-02-risk
   - pattern: "**/*.toml"
     owner: bot-02-risk
+  - pattern: "**/*.rs"
+    owner: bot-02-risk
+  - pattern: "Cargo.lock"
+    owner: bot-02-risk
   - pattern: "**/*.json"
     owner: bot-02-risk
   - pattern: "**/*.jsonl"
